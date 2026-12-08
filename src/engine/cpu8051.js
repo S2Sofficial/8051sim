@@ -873,7 +873,9 @@ export const stepCpu = (cpu, program, options = {}) => {
       }
 
       case 'JMP': {
-        next.PC = (next.DPTR + next.A) & 0xFFFF;
+        next.PC = /@A\s*\+\s*DPTR/i.test(op1)
+          ? ((next.DPTR + next.A) & 0xFFFF)
+          : resolveCodeTarget(op1);
         break;
       }
 

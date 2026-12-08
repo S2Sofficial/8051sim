@@ -2,8 +2,8 @@ import React from 'react';
 import { Cpu, ArrowRight } from 'lucide-react';
 import { THEMES } from '../data/constants';
 
-const LandingPage = ({ onStart, isDark }) => {
-    const theme = isDark ? THEMES.dark : THEMES.light;
+const LandingPage = ({ onStart, isDark, activeTheme }) => {
+    const theme = activeTheme || (isDark ? THEMES.dark : THEMES.light);
     
     return (
         <div className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-4 ${theme.bg} ${theme.text} transition-all duration-300`}>
@@ -31,7 +31,7 @@ const LandingPage = ({ onStart, isDark }) => {
             <div className={`absolute bottom-8 left-0 w-full text-center ${theme.textMuted} text-sm`}>
                 <div className="flex flex-col items-center gap-2 opacity-70 hover:opacity-100 transition-opacity">
                     <span className="font-medium tracking-wide uppercase text-[10px]">Support the creator</span>
-                    <a href="https://x.com/S2SmeX" target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 px-4 py-2 rounded-full ${isDark ? 'bg-slate-800 hover:bg-slate-700' : 'bg-white hover:bg-stone-100'} shadow-sm transition-colors border ${theme.border}`}>
+                    <a href="https://x.com/S2SmeX" target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 px-4 py-2 rounded-full ${theme.card} ${theme.button} shadow-sm transition-colors border ${theme.border}`}>
                         <span className={`font-bold ${theme.accent}`}>@S2SmeX</span>
                     </a>
                 </div>

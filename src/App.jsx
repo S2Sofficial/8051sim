@@ -13,14 +13,13 @@ import {
   Layers,
   Zap,
   BookOpen,
-  Moon,
-  Sun,
   History,
   Terminal,
   Copy,
   Check,
   Download,
   TerminalSquare,
+  Trash2,
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 
@@ -46,6 +45,7 @@ import SnippetsModal from './components/SnippetModal';
 import AuthUI from './components/AuthUI';
 import ResetDialog from './components/ResetDialog';
 import ErrorTerminal from './components/ErrorTerminal';
+import ThemePicker from './components/ThemePicker';
 
 const SPEED_PRESETS = {
   slow: { label: '10 Hz', intervalMs: 100, stepsPerTick: 1 },
@@ -59,16 +59,21 @@ const MAX_SERIAL_ENTRIES = 2000;
 
 export default function App() {
   const [hasStarted, setHasStarted] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    const saved = localStorage.getItem('8051_theme');
-    return saved ? JSON.parse(saved) : false;
+  const [themeId, setThemeId] = useState(() => {
+    const savedId = localStorage.getItem('8051_theme_id');
+    if (savedId && THEMES[savedId]) return savedId;
+    const legacy = localStorage.getItem('8051_theme');
+    if (legacy === 'true') return 'dark';
+    return 'light';
   });
-  const theme = isDarkMode ? THEMES.dark : THEMES.light;
+  const theme = THEMES[themeId] || THEMES.light;
+  const isDarkMode = Boolean(theme.isDark);
 
   useEffect(() => {
+    localStorage.setItem('8051_theme_id', theme.id);
     localStorage.setItem('8051_theme', JSON.stringify(isDarkMode));
     document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
-  }, [isDarkMode]);
+  }, [theme.id, isDarkMode]);
 
   const codeRef = useRef(DEFAULT_CODE);
   const isModifiedRef = useRef(false);
@@ -309,13 +314,13 @@ export default function App() {
     setView('hex');
   };
 
-  if (!hasStarted) return <LandingPage onStart={() => setHasStarted(true)} isDark={isDarkMode} />;
+  if (!hasStarted) return <LandingPage onStart={() => setHasStarted(true)} isDark={isDarkMode} activeTheme={theme} />;
 
   const activeLineIndex = program.addressToLine[cpu.PC] ?? -1;
   const ramStart = ramPage === 'lower' ? 0 : 128;
 
   return (
-    <div className={`flex flex-col h-screen lg:h-screen min-h-screen ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
+    <div className={`flex flex-col min-h-screen lg:h-screen lg:overflow-hidden ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
       <header className={`flex-none p-4 lg:px-6 border-b ${theme.border} ${theme.header} shadow-sm z-20`}>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-3">
@@ -332,19 +337,19 @@ export default function App() {
                   <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-500" />
                 )}
               </button>
-              <button onClick={() => setIsDarkMode(!isDarkMode)} className={`p-2 rounded-full ${theme.button} ${theme.textMuted} transition-colors`} title="Toggle Dark Mode">{isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
+              <ThemePicker themeId={theme.id} onChangeTheme={setThemeId} theme={theme} />
               <AuthUI />
             </div>
           </div>
           <div className="flex items-start gap-4 xl:items-center xl:justify-between">
             <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4 flex-wrap">
               <div className={`flex items-center gap-2 border-r ${theme.border} pr-3 md:pr-4`}>
-                <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} hover:${theme.highlightText} px-2 py-1 rounded ${theme.button}`}><BookOpen className="w-4 h-4" /> Snippets</button>
-                <button onClick={handleDownloadAsm} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} hover:${theme.highlightText} px-2 py-1 rounded ${theme.button}`}><Save className="w-4 h-4" /> Save</button>
+                <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><BookOpen className="w-4 h-4" /> Snippets</button>
+                <button onClick={handleDownloadAsm} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><Save className="w-4 h-4" /> Save</button>
               </div>
               <div className={`flex ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
-                <button onClick={() => setView('sim')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'sim' ? theme.select : `hover:${theme.header}`}`}><Zap className="w-3 h-3"/> Simulator</button>
-                <button onClick={() => setView('serial')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'serial' ? theme.select : `hover:${theme.header}`}`}>
+                <button onClick={() => setView('sim')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3"/> Simulator</button>
+                <button onClick={() => setView('serial')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'serial' ? theme.select : theme.button}`}>
                   <Terminal className="w-3 h-3"/> Serial
                   {serialLog.length > 0 && (
                     <span className={`px-1 rounded text-[9px] font-mono ${isDarkMode ? 'bg-slate-700 text-amber-300' : 'bg-stone-200 text-stone-700'}`}>
@@ -352,8 +357,8 @@ export default function App() {
                     </span>
                   )}
                 </button>
-                <button onClick={() => setView('trace')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trace' ? theme.select : `hover:${theme.header}`}`}><History className="w-3 h-3"/> Trace</button>
-                <button onClick={handleOpenHexView} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'hex' ? theme.select : `hover:${theme.header}`}`}><Binary className="w-3 h-3"/> Hex</button>
+                <button onClick={() => setView('trace')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3"/> Trace</button>
+                <button onClick={handleOpenHexView} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3"/> Hex</button>
               </div>
               {(view === 'sim' || view === 'serial') && (
                 <div className={`flex items-center gap-1 ${theme.card} p-1 rounded border ${theme.border}`}>
@@ -399,7 +404,7 @@ export default function App() {
                   <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-500" />
                 )}
               </button>
-              <button onClick={() => setIsDarkMode(!isDarkMode)} className={`p-2 rounded-full ${theme.button} ${theme.textMuted} transition-colors`} title="Toggle Dark Mode">{isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
+              <ThemePicker themeId={theme.id} onChangeTheme={setThemeId} theme={theme} />
               <AuthUI />
             </div>
           </div>
@@ -410,6 +415,7 @@ export default function App() {
         isOpen={showSnippets}
         onClose={() => setShowSnippets(false)}
         isDark={isDarkMode}
+        theme={theme}
         onLoadSnippet={handleLoadSnippet}
       />
       <ResetDialog
@@ -490,7 +496,7 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 shrink-0 lg:flex-1 lg:min-h-[160px]">
                 <div className={`${theme.card} rounded-lg shadow p-3 border ${theme.border} flex flex-col min-h-[150px] overflow-hidden`}>
                   <div className="text-xs font-bold text-[#2aa198] mb-2 flex items-center gap-2 shrink-0"><Layers className="w-3 h-3"/> GPIO (Click to Toggle)</div>
-                  <div className="flex-1 overflow-y-auto"><GPIOView ram={cpu.SFR} onToggle={toggleGPIO} theme={theme} /></div>
+                  <div className="flex-1 overflow-y-auto"><GPIOView ram={cpu.SFR} onToggle={toggleGPIO} theme={theme} isDarkMode={isDarkMode} /></div>
                 </div>
                 <div className={`${theme.card} rounded-lg shadow p-3 border ${theme.border} flex flex-col min-h-[150px] overflow-hidden`}>
                   <div className="flex items-center justify-between mb-2 shrink-0">
@@ -554,7 +560,7 @@ export default function App() {
           )}
 
           {view === 'serial' && (
-            <div className="flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-[380px] lg:min-h-0 flex flex-col">
               <SerialMonitor
                 cpu={cpu}
                 serialLog={serialLog}
@@ -576,14 +582,33 @@ export default function App() {
           )}
 
           {view === 'trace' && (
-            <div className={`${theme.card} rounded-lg shadow p-3 border ${theme.border} flex-1 min-h-0 flex flex-col`}>
-              <div className={`text-xs font-bold ${theme.panelHeader} mb-2 flex items-center gap-2`}><History className="w-3 h-3"/> EXECUTION TRACE</div>
+            <div className={`${theme.card} rounded-lg shadow p-3 border ${theme.border} flex-1 min-h-[340px] lg:min-h-0 flex flex-col overflow-hidden`}>
+              <div className="flex items-center justify-between mb-2 shrink-0">
+                <div className={`text-xs font-bold ${theme.panelHeader} flex items-center gap-2`}>
+                  <History className="w-3 h-3"/> EXECUTION TRACE
+                  {traceLog.length > 0 && (
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono border ${theme.border} ${theme.header} ${theme.textMuted}`}>
+                      {traceLog.length}
+                    </span>
+                  )}
+                </div>
+                {traceLog.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTraceLog([])}
+                    className={`p-1 rounded border ${theme.border} ${theme.button} ${theme.textMuted}`}
+                    title="Clear trace log"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
               <TraceView trace={traceLog} theme={theme} />
             </div>
           )}
 
           {view === 'hex' && (
-            <div className={`flex-1 min-h-0 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-[#002b36]'} rounded-lg shadow flex flex-col overflow-hidden p-4 font-mono text-sm text-[#839496]`}>
+            <div className={`flex-1 min-h-[340px] lg:min-h-0 ${theme.hexBg || 'bg-[#002b36]'} rounded-lg shadow flex flex-col overflow-hidden p-4 font-mono text-sm text-[#839496]`}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#586e75] pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-[#2aa198] font-bold">Assembled Machine Code</span>
@@ -639,7 +664,7 @@ export default function App() {
                     hexProgram.hexListing.map((line, i) => (
                       <div key={i} className="flex gap-3 hover:bg-[#ffffff]/5 px-1 py-0.5 rounded">
                         <span className="text-[#b58900] shrink-0">{line.address.toString(16).toUpperCase().padStart(4, '0')}:</span>
-                        <span className="text-[#2aa198] w-24 shrink-0">
+                        <span className="text-[#2aa198] w-28 shrink-0">
                           {line.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')}
                         </span>
                         <span className="text-[#93a1a1] truncate">{line.source}</span>
@@ -657,7 +682,7 @@ export default function App() {
             </div>
           )}
 
-          <div className={`h-8 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-[#002b36]'} text-[#839496] rounded-md shadow-inner flex items-center px-4 text-[10px] font-mono justify-between shrink-0`}>
+          <div className={`h-8 ${theme.hexBg || 'bg-[#002b36]'} text-[#839496] rounded-md shadow-inner flex items-center px-4 text-[10px] font-mono justify-between shrink-0`}>
             <div className="flex items-center gap-2">
               <div className={`w-2 h-2 rounded-full ${isRunning ? 'bg-[#859900] animate-pulse' : 'bg-[#dc322f]'}`}></div>
               {isRunning ? 'RUNNING' : 'HALTED'}

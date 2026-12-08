@@ -7,8 +7,8 @@ export default function ErrorTerminal({ isOpen, entries, onToggle, onClear, them
   return (
     <div className={`fixed inset-0 z-50 ${theme.modalOverlay} backdrop-blur-sm`}>
       <div className="absolute inset-0" onClick={onToggle} />
-      <div className={`absolute left-1/2 top-1/2 w-[90vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 rounded-xl border ${theme.border} ${theme.card} shadow-2xl flex flex-col overflow-hidden`}>
-        <div className={`flex items-center justify-between px-4 py-3 ${theme.header} border-b ${theme.border}`}>
+      <div className={`absolute left-1/2 top-1/2 w-[90vw] max-w-4xl max-h-[85vh] -translate-x-1/2 -translate-y-1/2 rounded-xl border ${theme.border} ${theme.card} shadow-2xl flex flex-col overflow-hidden`}>
+        <div className={`flex items-center justify-between px-4 py-3 ${theme.header} border-b ${theme.border} shrink-0`}>
           <div className="flex items-center gap-2 text-xs font-bold">
             <TerminalSquare className="w-4 h-4" /> ERROR TERMINAL
             <span className={`ml-2 px-2 py-0.5 rounded ${theme.border} border text-[10px] ${theme.textMuted}`}>

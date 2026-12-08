@@ -403,7 +403,7 @@ export default function SerialMonitor({
         <div
           ref={consoleBoxRef}
           className={`${expanded ? 'flex-1 min-h-0' : 'h-28'} overflow-y-auto rounded border ${theme.border} ${
-            isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]'
+            theme.consoleBg || (isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]')
           } p-2 font-mono text-xs leading-relaxed`}
         >
           {filteredLog.length === 0 ? (
@@ -471,7 +471,7 @@ export default function SerialMonitor({
       {activeTab === 'log' && (
         <div
           className={`${expanded ? 'flex-1 min-h-0' : 'h-28'} overflow-y-auto rounded border ${theme.border} ${
-            isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]'
+            theme.consoleBg || (isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]')
           } font-mono text-[10px]`}
         >
           {filteredLog.length === 0 ? (
@@ -523,7 +523,7 @@ export default function SerialMonitor({
       {activeTab === 'uart' && (
         <div
           className={`${expanded ? 'flex-1 min-h-0' : 'h-36'} overflow-y-auto rounded border ${theme.border} ${
-            isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]'
+            theme.consoleBg || (isDarkMode ? 'bg-[#0b1120]' : 'bg-[#fdfaf2]')
           } p-2 space-y-2 text-[10px] font-mono`}
         >
           {/* Interactive SCON Bit Breakdown */}

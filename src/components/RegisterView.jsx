@@ -11,7 +11,8 @@ const RegisterView = ({ state, theme }) => {
         P: (state.PSW & 0x01) !== 0,
     };
 
-    const bankOffset = state.PSW & 0x18;
+    const bankIndex = (state.PSW >> 3) & 0x03;
+    const bankOffset = bankIndex * 8;
     const registers = Array.from({ length: 8 }, (_, i) => state.RAM[bankOffset + i] || 0);
 
     return (
@@ -21,7 +22,7 @@ const RegisterView = ({ state, theme }) => {
             <div className="flex flex-col"><span className={theme.textMuted}>SP</span><span>{state.SP.toString(16).toUpperCase().padStart(2,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>PC</span><span className="text-[#38bdf8]">{state.PC.toString(16).toUpperCase().padStart(4,'0')}H</span></div>
             <div className="col-span-2 flex flex-col"><span className={theme.textMuted}>DPTR</span><span>{state.DPTR.toString(16).toUpperCase().padStart(4,'0')}</span></div>
-            <div className="flex flex-col"><span className={theme.textMuted}>PSW</span><span>{state.PSW.toString(16).toUpperCase().padStart(2,'0')}</span></div>
+            <div className="flex flex-col"><span className={theme.textMuted}>PSW (B{bankIndex})</span><span>{state.PSW.toString(16).toUpperCase().padStart(2,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>CYCLES</span><span>{state.cycles}</span></div>
             <div className={`col-span-4 h-px ${theme.border.replace('/20', '')} opacity-20 my-1 bg-current`}></div>
             {registers.map((r, i) => (
@@ -31,9 +32,9 @@ const RegisterView = ({ state, theme }) => {
                  </div>
             ))}
             <div className={`col-span-4 h-px ${theme.border.replace('/20', '')} opacity-20 my-1 bg-current`}></div>
-            <div className="col-span-4 grid grid-cols-7 gap-2 text-[10px]">
+            <div className="col-span-4 grid grid-cols-7 gap-1 sm:gap-2 text-[10px]">
                 {Object.entries(flags).map(([label, value]) => (
-                    <div key={label} className="flex items-center justify-between px-1">
+                    <div key={label} className="flex items-center justify-between px-0.5 sm:px-1">
                         <span className={theme.textMuted}>{label}</span>
                         <span className={`font-bold ${value ? theme.accent : ''}`}>{value ? '1' : '0'}</span>
                     </div>

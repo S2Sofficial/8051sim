@@ -120,7 +120,9 @@ const getInstructionSpec = (mnemonic, operands) => {
     case 'DA': return { length: 1, cycles: 1, opcode: 0xD4 };
     case 'MUL': return { length: 1, cycles: 4, opcode: 0xA4 };
     case 'DIV': return { length: 1, cycles: 4, opcode: 0x84 };
-    case 'JMP': return { length: 1, cycles: 2, opcode: 0x73 };
+    case 'JMP': return /@A\s*\+\s*DPTR/i.test(op1)
+      ? { length: 1, cycles: 2, opcode: 0x73 }
+      : { length: 3, cycles: 2, opcode: 0x02 };
 
     case 'SJMP': return { length: 2, cycles: 2, opcode: 0x80 };
     case 'JZ': return { length: 2, cycles: 2, opcode: 0x60 };
@@ -289,23 +291,40 @@ const encodeInstructionBytes = (stmt, symbols, codeLabels, errors) => {
 
   const resolveDirectByte = (op) => {
     const val = tryParseValue(op, allSyms, address);
-    return (val ?? 0) & 0xFF;
+    if (val === null || Number.isNaN(val)) {
+      errors.push({ lineNumber, message: `Unresolved direct operand: "${op}"`, address });
+      return 0;
+    }
+    return val & 0xFF;
   };
 
   const resolveImmByte = (op) => {
     const val = tryParseValue(op, allSyms, address);
-    return (val ?? 0) & 0xFF;
+    if (val === null || Number.isNaN(val)) {
+      errors.push({ lineNumber, message: `Unresolved immediate operand: "${op}"`, address });
+      return 0;
+    }
+    return val & 0xFF;
   };
 
   const resolveBitByte = (op) => {
     const resolved = resolveBitOperand(op, allSyms);
-    return resolved ? resolved.bitAddr & 0xFF : 0;
+    if (!resolved) {
+      errors.push({ lineNumber, message: `Invalid bit operand: "${op}"`, address });
+      return 0;
+    }
+    return resolved.bitAddr & 0xFF;
   };
 
   const b0 = spec.opcode & 0xFF;
   if (spec.length === 1) return [b0];
 
   switch (mnemonic) {
+    case 'JMP': {
+      const target = resolveAddrOrLabel(op1);
+      return [0x02, (target >> 8) & 0xFF, target & 0xFF];
+    }
+
     case 'SJMP':
     case 'JZ':
     case 'JNZ':
@@ -369,7 +388,11 @@ const encodeInstructionBytes = (stmt, symbols, codeLabels, errors) => {
 
     case 'MOV': {
       if (isDptr(op1)) {
-        const val = tryParseValue(op2, allSyms, address) ?? 0;
+        const val = tryParseValue(op2, allSyms, address);
+        if (val === null || Number.isNaN(val)) {
+          errors.push({ lineNumber, message: `Unresolved 16-bit operand: "${op2}"`, address });
+          return [b0, 0, 0];
+        }
         return [b0, (val >> 8) & 0xFF, val & 0xFF];
       }
       if (isCarry(op1)) return [b0, resolveBitByte(op2)];
@@ -535,6 +558,31 @@ export const assemble8051 = (sourceCode) => {
       const spec = getInstructionSpec(stmt.mnemonic, stmt.operands);
       if (spec.unknown) {
         errors.push({ lineNumber: lineNum, message: `Unknown instruction: "${stmt.mnemonic}"`, address: pc });
+      } else {
+        const arityMap = {
+          NOP: [0, 0], RET: [0, 0], RETI: [0, 0],
+          RL: [1, 1], RLC: [1, 1], RR: [1, 1], RRC: [1, 1], SWAP: [1, 1], DA: [1, 1],
+          MUL: [1, 2], DIV: [1, 2],
+          INC: [1, 1], DEC: [1, 1], CLR: [1, 1], SETB: [1, 1], CPL: [1, 1],
+          PUSH: [1, 1], POP: [1, 1],
+          SJMP: [1, 1], LJMP: [1, 1], AJMP: [1, 1], JMP: [1, 1],
+          JZ: [1, 1], JNZ: [1, 1], JC: [1, 1], JNC: [1, 1],
+          LCALL: [1, 1], ACALL: [1, 1],
+          MOV: [2, 2], MOVC: [2, 2], MOVX: [2, 2],
+          ADD: [2, 2], ADDC: [2, 2], SUBB: [2, 2],
+          ANL: [2, 2], ORL: [2, 2], XRL: [2, 2],
+          XCH: [2, 2], XCHD: [2, 2],
+          JB: [2, 2], JNB: [2, 2], JBC: [2, 2], DJNZ: [2, 2],
+          CJNE: [3, 3],
+        };
+        const expected = arityMap[stmt.mnemonic];
+        if (expected && (stmt.operands.length < expected[0] || stmt.operands.length > expected[1])) {
+          errors.push({
+            lineNumber: lineNum,
+            message: `${stmt.mnemonic} expects ${expected[0] === expected[1] ? expected[0] : `${expected[0]}-${expected[1]}`} operand(s), got ${stmt.operands.length}`,
+            address: pc,
+          });
+        }
       }
       statements.push({ ...stmt, lineIndex: lineIdx, address: pc, isData: false, spec });
       pc = (pc + spec.length) & 0xFFFF;

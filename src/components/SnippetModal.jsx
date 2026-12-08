@@ -4,12 +4,12 @@ import { THEMES } from '../data/constants';
 import { SNIPPET_CATEGORIES } from '../data/snippets';
 import SyntaxHighlighter from './SyntaxHighlighter';
 
-const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
+const SnippetsModalBody = ({ onClose, isDark, activeTheme, onLoadSnippet }) => {
     const [selectedSnippet, setSelectedSnippet] = useState(SNIPPET_CATEGORIES[0].items[0]);
     const [copiedId, setCopiedId] = useState(null);
     const [mobilePane, setMobilePane] = useState('code');
 
-    const modalTheme = isDark ? THEMES.dark : THEMES.light;
+    const modalTheme = activeTheme || (isDark ? THEMES.dark : THEMES.light);
 
     const handleCopy = async (text) => {
         try {
@@ -41,10 +41,10 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
             onClick={onClose}
         >
             <div
-                className={`w-full max-w-4xl rounded-2xl md:rounded-lg shadow-2xl overflow-hidden flex flex-col h-[92vh] md:max-h-[90vh] md:h-auto ${modalTheme.bg}`}
+                className={`w-full max-w-4xl rounded-2xl md:rounded-lg shadow-2xl overflow-hidden flex flex-col h-[92vh] md:h-[82vh] md:max-h-[720px] ${modalTheme.bg}`}
                 onClick={(event) => event.stopPropagation()}
             >
-                <div className={`p-4 md:p-4 border-b flex justify-between items-center ${modalTheme.header} ${modalTheme.border}`}>
+                <div className={`p-4 border-b flex justify-between items-center shrink-0 ${modalTheme.header} ${modalTheme.border}`}>
                     <h2 className={`text-lg font-bold flex items-center gap-2 ${modalTheme.text}`}>
                         <BookOpen className="w-5 h-5"/> Code Snippets
                     </h2>
@@ -53,7 +53,7 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
                     </button>
                 </div>
                 
-                <div className={`md:hidden flex items-center gap-2 px-4 py-3 border-b ${modalTheme.header} ${modalTheme.border}`}>
+                <div className={`md:hidden flex items-center gap-2 px-4 py-3 border-b shrink-0 ${modalTheme.header} ${modalTheme.border}`}>
                     <button
                         onClick={() => setMobilePane('list')}
                         className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition-colors ${mobilePane === 'list' ? `${modalTheme.select}` : `${modalTheme.textMuted} ${modalTheme.button}`}`}
@@ -70,10 +70,10 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
 
                 <div className="flex flex-1 overflow-hidden flex-col md:flex-row min-h-0">
                     <div className={`${mobilePane === 'list' ? 'flex' : 'hidden'} md:flex w-full md:w-64 border-b md:border-b-0 md:border-r overflow-hidden shrink-0 ${modalTheme.bg} ${modalTheme.border} flex-col min-h-0 md:min-h-full max-h-full`}>
-                        <div className="flex-1 min-h-0 max-h-full overflow-y-scroll overscroll-contain [scrollbar-gutter:stable] [-webkit-overflow-scrolling:touch]">
+                        <div className="flex-1 min-h-0 max-h-full overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [-webkit-overflow-scrolling:touch]">
                         {SNIPPET_CATEGORIES.map((cat, catIdx) => (
                             <div key={catIdx}>
-                                <div className={`px-3 py-2 text-[11px] md:text-xs font-bold uppercase tracking-wider ${modalTheme.textMuted} bg-opacity-10 bg-black/5 mt-2 first:mt-0`}>
+                                <div className={`px-3 py-2 text-[11px] md:text-xs font-bold uppercase tracking-wider ${modalTheme.textMuted} bg-black/5 mt-2 first:mt-0`}>
                                     {cat.name}
                                 </div>
                                 <div>
@@ -84,7 +84,7 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
                                                 setSelectedSnippet(snippet);
                                                 setMobilePane('code');
                                             }}
-                                            className={`w-full text-left px-4 py-3 md:py-2 text-sm border-l-2 transition-colors ${selectedSnippet.id === snippet.id ? `border-[#b58900] ${modalTheme.select} font-medium` : `border-transparent ${modalTheme.text} hover:${modalTheme.button.replace('hover:', '')} opacity-80 hover:opacity-100`}`}
+                                            className={`w-full text-left px-4 py-3 md:py-2 text-sm border-l-2 transition-colors ${selectedSnippet.id === snippet.id ? `border-[#b58900] ${modalTheme.select} font-medium` : `border-transparent ${modalTheme.text} ${modalTheme.button} opacity-80 hover:opacity-100`}`}
                                         >
                                             {snippet.title}
                                         </button>
@@ -96,7 +96,7 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
                     </div>
 
                     <div className={`${mobilePane === 'code' ? 'flex' : 'hidden'} md:flex flex-1 flex-col ${modalTheme.bg} p-0 overflow-hidden relative min-h-0`}>
-                        <div className={`p-4 border-b ${modalTheme.border} ${modalTheme.header} flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start`}>
+                        <div className={`p-4 border-b ${modalTheme.border} ${modalTheme.header} flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start shrink-0`}>
                             <div className="min-w-0">
                                 <h3 className={`${modalTheme.accent} font-bold text-lg md:text-xl leading-tight`}>{selectedSnippet.title}</h3>
                                 <p className={`${modalTheme.textMuted} text-sm mt-1 leading-6`}>{selectedSnippet.desc}</p>
@@ -111,7 +111,7 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
                                         Load
                                     </button>
                                 )}
-                                <button
+                                <button 
                                     onClick={() => handleCopy(selectedSnippet.code)}
                                     className={`flex items-center gap-2 px-3 py-2 rounded text-xs font-bold transition-all shadow-sm ${copiedId === selectedSnippet.id ? 'bg-green-600 text-white' : `${isDark ? 'bg-slate-700 hover:bg-slate-600' : 'bg-stone-200 hover:bg-stone-300'} ${modalTheme.text}`}`}
                                 >
@@ -120,10 +120,8 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
                                 </button>
                             </div>
                         </div>
-                        <div className="flex-1 overflow-auto relative p-3 md:p-4 min-h-0">
-                            <div className={`absolute inset-0 p-3 md:p-4 min-h-full ${isDark ? 'bg-[#0f172a]' : 'bg-[#fdf6e3]'}`}>
-                                <SyntaxHighlighter code={selectedSnippet.code} isDark={isDark} />
-                            </div>
+                        <div className={`flex-1 overflow-auto min-h-0 ${modalTheme.consoleBg || modalTheme.bg}`}>
+                            <SyntaxHighlighter code={selectedSnippet.code} isDark={isDark} theme={modalTheme} flow />
                         </div>
                     </div>
                 </div>
@@ -132,9 +130,9 @@ const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
     );
 };
 
-const SnippetsModal = ({ isOpen, onClose, isDark, onLoadSnippet }) => {
+const SnippetsModal = ({ isOpen, onClose, isDark, theme, onLoadSnippet }) => {
     if (!isOpen) return null;
-    return <SnippetsModalBody onClose={onClose} isDark={isDark} onLoadSnippet={onLoadSnippet} />;
+    return <SnippetsModalBody onClose={onClose} isDark={isDark} activeTheme={theme} onLoadSnippet={onLoadSnippet} />;
 };
 
 export default SnippetsModal;
