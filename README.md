@@ -1,9 +1,9 @@
 # 8051.sim
 
-Browser-based Intel MCS-51 (8051) microcontroller simulator, assembler, UART serial monitor, and interactive hardware trainer kit built with React and Vite.
+Browser-based Intel MCS-51 (8051) microcontroller simulator, assembler, UART serial monitor, and interactive hardware trainer kit that runs locally.
 
 <!-- Hero Screenshot: replace the URL or point to docs/screenshots/simulator.png when ready -->
-<a href="https://8051sim.vercel.app/"><img width="1611" height="1011" alt="8051.sim Simulator Overview" src="https://github.com/user-attachments/assets/0e973622-9172-4b6b-ba34-9d4944d91d4e" />
+<a href="https://8051sim.vercel.app/"><img width="1611" height="1011" alt="8051.sim Simulator Overview" src="https://github.com/user-attachments/assets/9305b908-29ac-43bc-a636-ee83d93ae27f" />
 </a>
 
 Live demo: https://8051sim.vercel.app/
@@ -29,22 +29,66 @@ Live demo: https://8051sim.vercel.app/
 
 ## Screenshots
 
-> Add updated screenshots under `docs/screenshots/` and replace or uncomment the image links below.
 
-### Simulator & VS Code Themes
-<!-- Add screenshot: docs/screenshots/simulator-vscode-dark.png -->
-_Screenshot placeholder — Simulator view with `VS Code Dark+` theme, Registers, Serial Monitor, GPIO, and Internal RAM (`docs/screenshots/simulator-vscode-dark.png`)._
+### Simulator Themes
+<table>
+  <tr>
+    <td align="center">
+      <img alt="DraculaTheme" src="https://github.com/user-attachments/assets/ea992cd1-9c76-4fbf-9ca8-4869992af70a" width="200">
+      <br><b>Dracula Theme</b>
+    </td>
+    <td align="center">
+      <img alt="VSCodeDarkTheme" src="https://github.com/user-attachments/assets/e6a3022a-1216-4117-b745-d24c0bcf1fee" width="200">
+      <br><b>VS Code Dark Theme</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img alt="TokyoNightTheme" src="https://github.com/user-attachments/assets/0c05b5d4-f0e7-44b9-971b-3522ccdc7198" width="200">
+      <br><b>Tokyo Night Theme</b>
+    </td>
+    <td align="center">
+      <img alt="StaleDarkTheme" src="https://github.com/user-attachments/assets/756e68be-42f2-4aef-ac95-43f93d97f6b5" width="200">
+      <br><b>Stale Dark Theme</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img alt="OneDarkProTheme" src="https://github.com/user-attachments/assets/2a4624b2-7ee8-4de1-870c-5816f9208d88" width="200">
+      <br><b>One Dark Pro Theme</b>
+    </td>
+    <td align="center">
+      <img alt="MonokaiTheme" src="https://github.com/user-attachments/assets/3b761a13-ff6e-4739-87ed-0c8de12f57d5" width="200">
+      <br><b>Monokai Theme</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img alt="HOME" src="https://github.com/user-attachments/assets/b27e3c47-3237-4718-9dca-c22a20c8a3e8" width="200">
+      <br><b>Solarised Light</b>
+    </td>
+    <td align="center">
+      <img alt="GithubLightTheme" src="https://github.com/user-attachments/assets/45d6666a-17d4-422a-bc96-7f9f9ef20f79" width="200">
+      <br><b>GitHub Light Theme</b>
+    </td>
+  </tr>
+</table>
 
 ### Serial Monitor (UART Console & SCON Inspector)
-<!-- Add screenshot: docs/screenshots/serial-monitor.png -->
-_Screenshot placeholder — Dedicated `Serial` view showing decoded TX/RX stream, `SCON` bit toggles, `TX/RX SBUF`, and baud rate presets (`docs/screenshots/serial-monitor.png`)._
+<img width="3840" height="2160" alt="Serial" src="https://github.com/user-attachments/assets/7b884ae8-e002-4abd-9f6c-ddad06dbd2ec" />
+
+Dedicated `Serial` view showing decoded TX/RX stream, `SCON` bit toggles, `TX/RX SBUF`, and baud rate presets (`docs/screenshots/serial-monitor.png`).
 
 ### Hardware Trainer Kits (`ST8051-01` & `AT89S51`)
-<!-- Add screenshot: docs/screenshots/trainer-st8051.png -->
-_Screenshot placeholder — `ST8051-01` Trainer Kit PCB with 6-digit 7-segment display and 30-key hex keypad (`docs/screenshots/trainer-st8051.png`)._
+<img width="1396" height="933" alt="ST8051-01" src="https://github.com/user-attachments/assets/6a387484-5c78-407a-b3b8-69a0f9d7b210" />
+<img width="1345" height="901" alt="AT89S51" src="https://github.com/user-attachments/assets/5fb9d937-80c9-4b93-95d5-53c01a53f23b" />
 
-<!-- Add screenshot: docs/screenshots/trainer-at89s51.png -->
-_Screenshot placeholder — `AT89S51` Development Board with 8 LEDs, tactile switches, 7-segment display, L293D motor indicators, and buzzer (`docs/screenshots/trainer-at89s51.png`)._
+### Code Error 
+<img width="1634" height="804" alt="error" src="https://github.com/user-attachments/assets/68aa3d15-e2e3-45ce-b82d-006527bd3cc8" />
+
+### Code Snippet section
+<img width="3840" height="2160" alt="CodeSnippets" src="https://github.com/user-attachments/assets/ed54d4e6-e9bf-4549-b6d7-5ccb906b66dc" />
+Updated the code snippets section to directly load asm in the editor
 
 ## Quick Start
 
@@ -83,6 +127,8 @@ All maintained docs are listed below.
 
 ## Roadmap
 
+- Add C language support
+- Finalise Clerk Authentication in order to save code in your profile.
 - Add automated unit and UI test suites to `package.json`
 - Add interactive watchpoints and breakpoints in the editor
 - Continue timer/interrupt edge-case and peripheral expansions (I2C/SPI/LCD modules)
