@@ -20,6 +20,7 @@ import {
   Download,
   TerminalSquare,
   Trash2,
+  CircuitBoard,
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 
@@ -34,6 +35,7 @@ import {
   latchNextRxImmediately,
   toggleSconBit,
   toggleGpioPin,
+  toggleExternalP3Switch,
 } from './engine/cpu8051';
 import LandingPage from './components/LandingPage';
 import CodeEditor from './components/CodeEditor';
@@ -46,6 +48,7 @@ import AuthUI from './components/AuthUI';
 import ResetDialog from './components/ResetDialog';
 import ErrorTerminal from './components/ErrorTerminal';
 import ThemePicker from './components/ThemePicker';
+import TrainerKitView from './components/trainer/TrainerKitView';
 
 const SPEED_PRESETS = {
   slow: { label: '10 Hz', intervalMs: 100, stepsPerTick: 1 },
@@ -94,6 +97,9 @@ export default function App() {
   const [ramPage, setRamPage] = useState('lower');
 
   const [view, setView] = useState('sim');
+  const [selectedKit, setSelectedKit] = useState('st8051');
+  const [boardPowered, setBoardPowered] = useState(true);
+  const [trainerExpanded, setTrainerExpanded] = useState(false);
   const [hexSubView, setHexSubView] = useState('listing');
   const [hexCopied, setHexCopied] = useState(false);
 
@@ -309,6 +315,48 @@ export default function App() {
     commitCpu(toggleSconBit(cpuRef.current, bitMask));
   }, [commitCpu]);
 
+  const handleToggleBoardPower = useCallback(() => {
+    setBoardPowered((prev) => {
+      const next = !prev;
+      if (!next) setIsRunning(false);
+      return next;
+    });
+  }, []);
+
+  const handleToggleSwitch = useCallback((bit) => {
+    commitCpu(toggleExternalP3Switch(cpuRef.current, bit));
+  }, [commitCpu]);
+
+  const handleWriteRomByte = useCallback((addr, byteVal) => {
+    const a = addr & 0xFFFF;
+    const prevProg = programRef.current;
+    const nextRom = new Uint8Array(prevProg.rom);
+    const nextWritten = new Uint8Array(prevProg.writtenMask || 65536);
+    nextRom[a] = byteVal & 0xFF;
+    nextWritten[a] = 1;
+    const nextInstructions = { ...prevProg.instructions };
+    delete nextInstructions[a];
+    const updated = {
+      ...prevProg,
+      rom: nextRom,
+      writtenMask: nextWritten,
+      instructions: nextInstructions,
+    };
+    programRef.current = updated;
+    setProgram(updated);
+  }, []);
+
+  const handleJumpToAddress = useCallback((addr) => {
+    setIsRunning(false);
+    commitCpu({ ...cpuRef.current, PC: addr & 0xFFFF });
+  }, [commitCpu]);
+
+  const handleRunFromAddress = useCallback((addr) => {
+    setBoardPowered(true);
+    commitCpu({ ...cpuRef.current, PC: addr & 0xFFFF });
+    setIsRunning(true);
+  }, [commitCpu]);
+
   const handleOpenHexView = () => {
     setHexProgram(assemble8051(codeRef.current));
     setView('hex');
@@ -318,6 +366,7 @@ export default function App() {
 
   const activeLineIndex = program.addressToLine[cpu.PC] ?? -1;
   const ramStart = ramPage === 'lower' ? 0 : 128;
+  const isTrainerFull = view === 'trainer' && trainerExpanded;
 
   return (
     <div className={`flex flex-col min-h-screen lg:h-screen lg:overflow-hidden ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
@@ -347,8 +396,9 @@ export default function App() {
                 <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><BookOpen className="w-4 h-4" /> Snippets</button>
                 <button onClick={handleDownloadAsm} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><Save className="w-4 h-4" /> Save</button>
               </div>
-              <div className={`flex ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
+              <div className={`flex flex-wrap ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
                 <button onClick={() => setView('sim')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3"/> Simulator</button>
+                <button onClick={() => setView('trainer')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trainer' ? theme.select : theme.button}`}><CircuitBoard className="w-3 h-3"/> Trainer Kit</button>
                 <button onClick={() => setView('serial')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'serial' ? theme.select : theme.button}`}>
                   <Terminal className="w-3 h-3"/> Serial
                   {serialLog.length > 0 && (
@@ -360,12 +410,22 @@ export default function App() {
                 <button onClick={() => setView('trace')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3"/> Trace</button>
                 <button onClick={handleOpenHexView} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3"/> Hex</button>
               </div>
-              {(view === 'sim' || view === 'serial') && (
+              {(view === 'sim' || view === 'trainer' || view === 'serial') && (
                 <div className={`flex items-center gap-1 ${theme.card} p-1 rounded border ${theme.border}`}>
                   <button onClick={() => resetSim(false)} className={`p-2 rounded ${isModified ? 'text-[#d33682] animate-pulse' : theme.textMuted} ${theme.button}`} title="Reset & Assemble"><RotateCcw className="w-4 h-4" /></button>
-                  <button onClick={stepSim} className={`p-2 rounded text-[#268bd2] ${theme.button}`} title="Step Forward"><StepForward className="w-4 h-4" /></button>
                   <button
                     onClick={() => {
+                      if (view === 'trainer' && !boardPowered) return;
+                      stepSim();
+                    }}
+                    className={`p-2 rounded text-[#268bd2] ${theme.button} ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''}`}
+                    title="Step Forward"
+                  >
+                    <StepForward className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (view === 'trainer' && !boardPowered) return;
                       if (codeDirty) {
                         setShowResetDialog(true);
                         return;
@@ -376,7 +436,7 @@ export default function App() {
                       }
                       setIsRunning(!isRunning);
                     }}
-                    className={`p-2 rounded flex items-center gap-2 font-bold text-xs px-3 shadow-sm transition-all ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
+                    className={`p-2 rounded flex items-center gap-2 font-bold text-xs px-3 shadow-sm transition-all ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''} ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
                   >
                     {isRunning ? <><Pause className="w-3 h-3"/> PAUSE</> : <><Play className="w-3 h-3"/> RUN</>}
                   </button>
@@ -438,16 +498,18 @@ export default function App() {
         theme={theme}
       />
 
-      <main className="flex-1 overflow-y-auto lg:overflow-hidden p-2 lg:p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CodeEditor
-          key={editorSession}
-          initialCode={editorInitialCode}
-          onCodeChange={handleCodeChange}
-          theme={theme}
-          isDarkMode={isDarkMode}
-          pc={activeLineIndex}
-          errorMsg={errorMsg}
-        />
+      <main className={`flex-1 overflow-y-auto lg:overflow-hidden p-2 lg:p-4 grid grid-cols-1 ${isTrainerFull ? '' : 'lg:grid-cols-2'} gap-4`}>
+        <div className={isTrainerFull ? 'hidden' : 'flex flex-col min-h-0 lg:h-full'}>
+          <CodeEditor
+            key={editorSession}
+            initialCode={editorInitialCode}
+            onCodeChange={handleCodeChange}
+            theme={theme}
+            isDarkMode={isDarkMode}
+            pc={activeLineIndex}
+            errorMsg={errorMsg}
+          />
+        </div>
 
         <div className="flex flex-col gap-3 overflow-visible lg:overflow-hidden min-h-0 h-auto lg:h-full">
           {view === 'sim' && (
@@ -557,6 +619,29 @@ export default function App() {
                 </div>
               </div>
             </div>
+          )}
+
+          {view === 'trainer' && (
+            <TrainerKitView
+              cpu={cpu}
+              program={program}
+              isRunning={isRunning}
+              powered={boardPowered}
+              onTogglePower={handleToggleBoardPower}
+              selectedKit={selectedKit}
+              onSelectKit={setSelectedKit}
+              expanded={trainerExpanded}
+              onToggleExpand={() => setTrainerExpanded((v) => !v)}
+              onReset={() => resetSim(false)}
+              onStep={stepSim}
+              onJumpToAddress={handleJumpToAddress}
+              onRunFromAddress={handleRunFromAddress}
+              onWriteRomByte={handleWriteRomByte}
+              onToggleSwitch={handleToggleSwitch}
+              onLoadPreset={handleLoadSnippet}
+              serialLog={serialLog}
+              theme={theme}
+            />
           )}
 
           {view === 'serial' && (

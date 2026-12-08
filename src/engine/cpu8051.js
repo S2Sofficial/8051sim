@@ -10,6 +10,7 @@ import {
   indRegIdx,
   isImm,
   resolveBitOperand,
+  decodeRomInstruction,
 } from './assembler.js';
 
 // PSW Flag masks
@@ -69,7 +70,9 @@ export const createInitialCpuState = (entryPc = 0x0000) => ({
   RAM: new Array(256).fill(0),
   SFR: createInitialSfr(),
   XRAM: {},
+  externalPins: { P3: 0xFF },
   cycles: 0,
+  lastInstruction: 'RESET',
   activeInterrupts: [],
   serial: {
     tx: {
@@ -102,6 +105,7 @@ const cloneCpu = (cpu) => ({
   RAM: [...cpu.RAM],
   SFR: [...cpu.SFR],
   XRAM: { ...cpu.XRAM },
+  externalPins: { P3: cpu.externalPins?.P3 ?? 0xFF },
   activeInterrupts: [...(cpu.activeInterrupts || [])],
   serial: {
     tx: { ...(cpu.serial?.tx || {}) },
@@ -161,10 +165,13 @@ const writeSfr = (next, addr, value, serialEventsMeta) => {
   }
 };
 
-const readDirect = (cpu, addr) => {
+const readDirect = (cpu, addr, useLatch = false) => {
   const a = addr & 0xFF;
   if (a < 0x80) return cpu.RAM[a] || 0;
   if (a === SFR_MAP.SBUF) return cpu.serial?.rx?.sbuf ?? 0;
+  if (a === SFR_MAP.P3 && !useLatch) {
+    return (cpu.SFR[a] || 0) & (cpu.externalPins?.P3 ?? 0xFF);
+  }
   return cpu.SFR[a] || 0;
 };
 
@@ -519,7 +526,7 @@ const serviceInterrupts = (next, program) => {
   const selected = pending[0];
   if (selected.priority <= currentPriority) return null;
 
-  if (!program.instructions[selected.vector]) {
+  if (!program.instructions[selected.vector] && !program.writtenMask?.[selected.vector]) {
     return `Interrupt ${selected.name} triggered (vector 0x${selected.vector.toString(16).toUpperCase().padStart(4, '0')}), but no ISR code exists at ORG 0x${selected.vector.toString(16).toUpperCase().padStart(4, '0')}.`;
   }
 
@@ -534,7 +541,10 @@ const serviceInterrupts = (next, program) => {
 };
 
 export const stepCpu = (cpu, program, options = {}) => {
-  const line = program?.instructions?.[cpu.PC];
+  let line = program?.instructions?.[cpu.PC];
+  if (!line && program?.writtenMask?.[cpu.PC]) {
+    line = decodeRomInstruction(program.rom, cpu.PC);
+  }
   if (!line) {
     return { nextCpu: cpu, traceEntry: null, serialEvents: [], error: null, halted: true };
   }
@@ -551,6 +561,7 @@ export const stepCpu = (cpu, program, options = {}) => {
     R: bankedRegisters.map((r) => r.toString(16).toUpperCase().padStart(2, '0')),
     cycles: cpu.cycles,
   };
+  next.lastInstruction = traceEntry.inst;
 
   const serialEventsMeta = { wroteSbuf: false };
   const nextPc = (cpu.PC + line.length) & 0xFFFF;
@@ -589,8 +600,11 @@ export const stepCpu = (cpu, program, options = {}) => {
     return resolved;
   };
 
-  const readBit = (bitInfo) => {
-    const byteVal = bitInfo.isSfr ? (next.SFR[bitInfo.byteAddr] || 0) : (next.RAM[bitInfo.byteAddr] || 0);
+  const readBit = (bitInfo, useLatch = false) => {
+    let byteVal = bitInfo.isSfr ? (next.SFR[bitInfo.byteAddr] || 0) : (next.RAM[bitInfo.byteAddr] || 0);
+    if (bitInfo.isSfr && bitInfo.byteAddr === SFR_MAP.P3 && !useLatch) {
+      byteVal &= (next.externalPins?.P3 ?? 0xFF);
+    }
     const bitVal = (byteVal & bitInfo.mask) !== 0 ? 1 : 0;
     return bitInfo.negated ? (bitVal ^ 1) : bitVal;
   };
@@ -605,7 +619,7 @@ export const stepCpu = (cpu, program, options = {}) => {
     }
   };
 
-  const readSrc = (op) => {
+  const readSrc = (op, useLatch = false) => {
     if (isAcc(op)) return next.A;
     if (isReg(op)) return getRegVal(regIdx(op));
     if (isIndReg(op)) return readIndirect(next, getRegVal(indRegIdx(op)));
@@ -614,7 +628,7 @@ export const stepCpu = (cpu, program, options = {}) => {
       if (val === null || Number.isNaN(val)) throw new Error(`Invalid immediate value: "${op}"`);
       return val & 0xFF;
     }
-    return readDirect(next, resolveDirectAddr(op));
+    return readDirect(next, resolveDirectAddr(op), useLatch);
   };
 
   const writeDst = (op, val) => {
@@ -725,12 +739,12 @@ export const stepCpu = (cpu, program, options = {}) => {
 
       case 'INC': {
         if (isDptr(op1)) syncDptr(next, next.DPTR + 1);
-        else writeDst(op1, (readSrc(op1) + 1) & 0xFF);
+        else writeDst(op1, (readSrc(op1, true) + 1) & 0xFF);
         break;
       }
 
       case 'DEC': {
-        writeDst(op1, (readSrc(op1) - 1 + 256) & 0xFF);
+        writeDst(op1, (readSrc(op1, true) - 1 + 256) & 0xFF);
         break;
       }
 
@@ -789,7 +803,7 @@ export const stepCpu = (cpu, program, options = {}) => {
           next.PSW = setFlag(next.PSW, FLAG_CY, res === 1);
           next.SFR[SFR_MAP.PSW] = next.PSW;
         } else {
-          const lhs = readSrc(op1);
+          const lhs = readSrc(op1, true);
           const rhs = readSrc(op2);
           const res = line.mnemonic === 'ANL' ? (lhs & rhs) : line.mnemonic === 'ORL' ? (lhs | rhs) : (lhs ^ rhs);
           writeDst(op1, res);
@@ -827,7 +841,7 @@ export const stepCpu = (cpu, program, options = {}) => {
           next.SFR[SFR_MAP.PSW] = next.PSW;
         } else {
           const b = resolveBit(op1);
-          writeBit(b, readBit(b) ^ 1);
+          writeBit(b, readBit(b, true) ^ 1);
         }
         break;
       }
@@ -928,7 +942,7 @@ export const stepCpu = (cpu, program, options = {}) => {
       }
 
       case 'DJNZ': {
-        const v = (readSrc(op1) - 1 + 256) & 0xFF;
+        const v = (readSrc(op1, true) - 1 + 256) & 0xFF;
         writeDst(op1, v);
         if (v !== 0) next.PC = resolveCodeTarget(op2);
         break;
@@ -1049,6 +1063,32 @@ export const toggleGpioPin = (cpu, addr, bit) => {
     }
   }
   if (addr === SFR_MAP.P3 && bit === 3) {
+    const it1 = (next.SFR[SFR_MAP.TCON] & TCON_IT1) !== 0;
+    if ((it1 && prevPin === 1 && nextPin === 0) || (!it1 && nextPin === 0)) {
+      next.SFR[SFR_MAP.TCON] |= TCON_IE1;
+    } else if (!it1 && nextPin === 1) {
+      next.SFR[SFR_MAP.TCON] &= ~TCON_IE1;
+    }
+  }
+  return next;
+};
+
+export const toggleExternalP3Switch = (cpu, bit) => {
+  const next = cloneCpu(cpu);
+  const mask = 1 << bit;
+  const prevPin = ((next.externalPins?.P3 ?? 0xFF) & mask) ? 1 : 0;
+  next.externalPins.P3 = (next.externalPins?.P3 ?? 0xFF) ^ mask;
+  const nextPin = (next.externalPins.P3 & mask) ? 1 : 0;
+
+  if (bit === 2) {
+    const it0 = (next.SFR[SFR_MAP.TCON] & TCON_IT0) !== 0;
+    if ((it0 && prevPin === 1 && nextPin === 0) || (!it0 && nextPin === 0)) {
+      next.SFR[SFR_MAP.TCON] |= TCON_IE0;
+    } else if (!it0 && nextPin === 1) {
+      next.SFR[SFR_MAP.TCON] &= ~TCON_IE0;
+    }
+  }
+  if (bit === 3) {
     const it1 = (next.SFR[SFR_MAP.TCON] & TCON_IT1) !== 0;
     if ((it1 && prevPin === 1 && nextPin === 0) || (!it1 && nextPin === 0)) {
       next.SFR[SFR_MAP.TCON] |= TCON_IE1;

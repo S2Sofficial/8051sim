@@ -591,6 +591,7 @@ export const assemble8051 = (sourceCode) => {
 
   // Pass 2: Encode ROM bytes & maps
   const rom = new Uint8Array(65536);
+  const writtenMask = new Uint8Array(65536);
   const instructions = {};
   const addressToLine = {};
   const hexListing = [];
@@ -601,7 +602,9 @@ export const assemble8051 = (sourceCode) => {
       : encodeInstructionBytes(stmt, equSymbols, codeLabels, errors);
 
     bytes.forEach((b, i) => {
-      rom[(stmt.address + i) & 0xFFFF] = b & 0xFF;
+      const targetAddr = (stmt.address + i) & 0xFFFF;
+      rom[targetAddr] = b & 0xFF;
+      writtenMask[targetAddr] = 1;
     });
 
     if (bytes.length > 0) {
@@ -630,6 +633,7 @@ export const assemble8051 = (sourceCode) => {
 
   return {
     rom,
+    writtenMask,
     instructions,
     addressToLine,
     entryPc,
@@ -640,4 +644,135 @@ export const assemble8051 = (sourceCode) => {
     intelHex,
     errors,
   };
+};
+
+export const decodeRomInstruction = (rom, pc) => {
+  const op = rom[pc & 0xFFFF] || 0;
+  const b1 = rom[(pc + 1) & 0xFFFF] || 0;
+  const b2 = rom[(pc + 2) & 0xFFFF] || 0;
+  const hx = (v, len = 2) => `0x${v.toString(16).toUpperCase().padStart(len, '0')}`;
+  const imm = (v) => `#${hx(v, 2)}`;
+  const s8 = (v) => (v > 127 ? v - 256 : v);
+  const rel2 = () => hx((pc + 2 + s8(b1)) & 0xFFFF, 4);
+  const rel3 = () => hx((pc + 3 + s8(b2)) & 0xFFFF, 4);
+
+  if (op === 0x00 || op === 0xA5) return { mnemonic: 'NOP', operands: [], length: 1, cycles: 1 };
+  if ((op & 0x1F) === 0x01) {
+    const target = ((pc + 2) & 0xF800) | ((op & 0xE0) << 3) | b1;
+    return { mnemonic: 'AJMP', operands: [hx(target, 4)], length: 2, cycles: 2 };
+  }
+  if ((op & 0x1F) === 0x11) {
+    const target = ((pc + 2) & 0xF800) | ((op & 0xE0) << 3) | b1;
+    return { mnemonic: 'ACALL', operands: [hx(target, 4)], length: 2, cycles: 2 };
+  }
+  if (op === 0x02) return { mnemonic: 'LJMP', operands: [hx((b1 << 8) | b2, 4)], length: 3, cycles: 2 };
+  if (op === 0x12) return { mnemonic: 'LCALL', operands: [hx((b1 << 8) | b2, 4)], length: 3, cycles: 2 };
+  if (op === 0x22) return { mnemonic: 'RET', operands: [], length: 1, cycles: 2 };
+  if (op === 0x32) return { mnemonic: 'RETI', operands: [], length: 1, cycles: 2 };
+
+  if (op === 0x03) return { mnemonic: 'RR', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0x13) return { mnemonic: 'RRC', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0x23) return { mnemonic: 'RL', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0x33) return { mnemonic: 'RLC', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0xC4) return { mnemonic: 'SWAP', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0xE4) return { mnemonic: 'CLR', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0xF4) return { mnemonic: 'CPL', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0xD4) return { mnemonic: 'DA', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0xA4) return { mnemonic: 'MUL', operands: ['AB'], length: 1, cycles: 4 };
+  if (op === 0x84) return { mnemonic: 'DIV', operands: ['AB'], length: 1, cycles: 4 };
+  if (op === 0xC3) return { mnemonic: 'CLR', operands: ['C'], length: 1, cycles: 1 };
+  if (op === 0xD3) return { mnemonic: 'SETB', operands: ['C'], length: 1, cycles: 1 };
+  if (op === 0xB3) return { mnemonic: 'CPL', operands: ['C'], length: 1, cycles: 1 };
+  if (op === 0xA3) return { mnemonic: 'INC', operands: ['DPTR'], length: 1, cycles: 2 };
+  if (op === 0x04) return { mnemonic: 'INC', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0x14) return { mnemonic: 'DEC', operands: ['A'], length: 1, cycles: 1 };
+  if (op === 0x73) return { mnemonic: 'JMP', operands: ['@A+DPTR'], length: 1, cycles: 2 };
+  if (op === 0x83) return { mnemonic: 'MOVC', operands: ['A', '@A+PC'], length: 1, cycles: 2 };
+  if (op === 0x93) return { mnemonic: 'MOVC', operands: ['A', '@A+DPTR'], length: 1, cycles: 2 };
+  if (op === 0xE0) return { mnemonic: 'MOVX', operands: ['A', '@DPTR'], length: 1, cycles: 2 };
+  if (op === 0xF0) return { mnemonic: 'MOVX', operands: ['@DPTR', 'A'], length: 1, cycles: 2 };
+  if (op === 0xE2 || op === 0xE3) return { mnemonic: 'MOVX', operands: ['A', `@R${op - 0xE2}`], length: 1, cycles: 2 };
+  if (op === 0xF2 || op === 0xF3) return { mnemonic: 'MOVX', operands: [`@R${op - 0xF2}`, 'A'], length: 1, cycles: 2 };
+
+  if (op === 0x80) return { mnemonic: 'SJMP', operands: [rel2()], length: 2, cycles: 2 };
+  if (op === 0x60) return { mnemonic: 'JZ', operands: [rel2()], length: 2, cycles: 2 };
+  if (op === 0x70) return { mnemonic: 'JNZ', operands: [rel2()], length: 2, cycles: 2 };
+  if (op === 0x40) return { mnemonic: 'JC', operands: [rel2()], length: 2, cycles: 2 };
+  if (op === 0x50) return { mnemonic: 'JNC', operands: [rel2()], length: 2, cycles: 2 };
+
+  if (op === 0x10) return { mnemonic: 'JBC', operands: [hx(b1), rel3()], length: 3, cycles: 2 };
+  if (op === 0x20) return { mnemonic: 'JB', operands: [hx(b1), rel3()], length: 3, cycles: 2 };
+  if (op === 0x30) return { mnemonic: 'JNB', operands: [hx(b1), rel3()], length: 3, cycles: 2 };
+
+  if (op === 0xC2) return { mnemonic: 'CLR', operands: [hx(b1)], length: 2, cycles: 1 };
+  if (op === 0xD2) return { mnemonic: 'SETB', operands: [hx(b1)], length: 2, cycles: 1 };
+  if (op === 0xB2) return { mnemonic: 'CPL', operands: [hx(b1)], length: 2, cycles: 1 };
+  if (op === 0xA2) return { mnemonic: 'MOV', operands: ['C', hx(b1)], length: 2, cycles: 1 };
+  if (op === 0x92) return { mnemonic: 'MOV', operands: [hx(b1), 'C'], length: 2, cycles: 2 };
+  if (op === 0x82) return { mnemonic: 'ANL', operands: ['C', hx(b1)], length: 2, cycles: 2 };
+  if (op === 0xB0) return { mnemonic: 'ANL', operands: ['C', `/${hx(b1)}`], length: 2, cycles: 2 };
+  if (op === 0x72) return { mnemonic: 'ORL', operands: ['C', hx(b1)], length: 2, cycles: 2 };
+  if (op === 0xA0) return { mnemonic: 'ORL', operands: ['C', `/${hx(b1)}`], length: 2, cycles: 2 };
+
+  if (op === 0xC0) return { mnemonic: 'PUSH', operands: [hx(b1)], length: 2, cycles: 2 };
+  if (op === 0xD0) return { mnemonic: 'POP', operands: [hx(b1)], length: 2, cycles: 2 };
+
+  if (op === 0x05) return { mnemonic: 'INC', operands: [hx(b1)], length: 2, cycles: 1 };
+  if (op === 0x15) return { mnemonic: 'DEC', operands: [hx(b1)], length: 2, cycles: 1 };
+  if (op === 0x06 || op === 0x07) return { mnemonic: 'INC', operands: [`@R${op - 0x06}`], length: 1, cycles: 1 };
+  if (op === 0x16 || op === 0x17) return { mnemonic: 'DEC', operands: [`@R${op - 0x16}`], length: 1, cycles: 1 };
+  if (op >= 0x08 && op <= 0x0F) return { mnemonic: 'INC', operands: [`R${op - 0x08}`], length: 1, cycles: 1 };
+  if (op >= 0x18 && op <= 0x1F) return { mnemonic: 'DEC', operands: [`R${op - 0x18}`], length: 1, cycles: 1 };
+
+  if (op === 0x74) return { mnemonic: 'MOV', operands: ['A', imm(b1)], length: 2, cycles: 1 };
+  if (op === 0xE5) return { mnemonic: 'MOV', operands: ['A', hx(b1)], length: 2, cycles: 1 };
+  if (op === 0xE6 || op === 0xE7) return { mnemonic: 'MOV', operands: ['A', `@R${op - 0xE6}`], length: 1, cycles: 1 };
+  if (op >= 0xE8 && op <= 0xEF) return { mnemonic: 'MOV', operands: ['A', `R${op - 0xE8}`], length: 1, cycles: 1 };
+
+  if (op === 0x75) return { mnemonic: 'MOV', operands: [hx(b1), imm(b2)], length: 3, cycles: 2 };
+  if (op === 0x85) return { mnemonic: 'MOV', operands: [hx(b2), hx(b1)], length: 3, cycles: 2 };
+  if (op === 0xF5) return { mnemonic: 'MOV', operands: [hx(b1), 'A'], length: 2, cycles: 1 };
+  if (op === 0x86 || op === 0x87) return { mnemonic: 'MOV', operands: [hx(b1), `@R${op - 0x86}`], length: 2, cycles: 2 };
+  if (op >= 0x88 && op <= 0x8F) return { mnemonic: 'MOV', operands: [hx(b1), `R${op - 0x88}`], length: 2, cycles: 2 };
+
+  if (op === 0x76 || op === 0x77) return { mnemonic: 'MOV', operands: [`@R${op - 0x76}`, imm(b1)], length: 2, cycles: 1 };
+  if (op === 0xF6 || op === 0xF7) return { mnemonic: 'MOV', operands: [`@R${op - 0xF6}`, 'A'], length: 1, cycles: 1 };
+  if (op === 0xA6 || op === 0xA7) return { mnemonic: 'MOV', operands: [`@R${op - 0xA6}`, hx(b1)], length: 2, cycles: 2 };
+
+  if (op >= 0x78 && op <= 0x7F) return { mnemonic: 'MOV', operands: [`R${op - 0x78}`, imm(b1)], length: 2, cycles: 1 };
+  if (op >= 0xF8 && op <= 0xFF) return { mnemonic: 'MOV', operands: [`R${op - 0xF8}`, 'A'], length: 1, cycles: 1 };
+  if (op >= 0xA8 && op <= 0xAF) return { mnemonic: 'MOV', operands: [`R${op - 0xA8}`, hx(b1)], length: 2, cycles: 2 };
+  if (op === 0x90) return { mnemonic: 'MOV', operands: ['DPTR', `#${hx((b1 << 8) | b2, 4)}`], length: 3, cycles: 2 };
+
+  if (op === 0xC5) return { mnemonic: 'XCH', operands: ['A', hx(b1)], length: 2, cycles: 1 };
+  if (op === 0xC6 || op === 0xC7) return { mnemonic: 'XCH', operands: ['A', `@R${op - 0xC6}`], length: 1, cycles: 1 };
+  if (op >= 0xC8 && op <= 0xCF) return { mnemonic: 'XCH', operands: ['A', `R${op - 0xC8}`], length: 1, cycles: 1 };
+  if (op === 0xD6 || op === 0xD7) return { mnemonic: 'XCHD', operands: ['A', `@R${op - 0xD6}`], length: 1, cycles: 1 };
+
+  const aluMap = { 0x20: 'ADD', 0x30: 'ADDC', 0x90: 'SUBB', 0x50: 'ANL', 0x40: 'ORL', 0x60: 'XRL' };
+  const hiNibble = op & 0xF0;
+  if (aluMap[hiNibble]) {
+    const mnem = aluMap[hiNibble];
+    const lo = op & 0x0F;
+    if (lo === 0x04) return { mnemonic: mnem, operands: ['A', imm(b1)], length: 2, cycles: 1 };
+    if (lo === 0x05) return { mnemonic: mnem, operands: ['A', hx(b1)], length: 2, cycles: 1 };
+    if (lo === 0x06 || lo === 0x07) return { mnemonic: mnem, operands: ['A', `@R${lo - 0x06}`], length: 1, cycles: 1 };
+    if (lo >= 0x08) return { mnemonic: mnem, operands: ['A', `R${lo - 0x08}`], length: 1, cycles: 1 };
+    if (lo === 0x02 && (hiNibble === 0x40 || hiNibble === 0x50 || hiNibble === 0x60)) {
+      return { mnemonic: mnem, operands: [hx(b1), 'A'], length: 2, cycles: 1 };
+    }
+    if (lo === 0x03 && (hiNibble === 0x40 || hiNibble === 0x50 || hiNibble === 0x60)) {
+      return { mnemonic: mnem, operands: [hx(b1), imm(b2)], length: 3, cycles: 2 };
+    }
+  }
+
+  if (op === 0xD5) return { mnemonic: 'DJNZ', operands: [hx(b1), rel3()], length: 3, cycles: 2 };
+  if (op >= 0xD8 && op <= 0xDF) return { mnemonic: 'DJNZ', operands: [`R${op - 0xD8}`, rel2()], length: 2, cycles: 2 };
+
+  if (op === 0xB4) return { mnemonic: 'CJNE', operands: ['A', imm(b1), rel3()], length: 3, cycles: 2 };
+  if (op === 0xB5) return { mnemonic: 'CJNE', operands: ['A', hx(b1), rel3()], length: 3, cycles: 2 };
+  if (op === 0xB6 || op === 0xB7) return { mnemonic: 'CJNE', operands: [`@R${op - 0xB6}`, imm(b1), rel3()], length: 3, cycles: 2 };
+  if (op >= 0xB8 && op <= 0xBF) return { mnemonic: 'CJNE', operands: [`R${op - 0xB8}`, imm(b1), rel3()], length: 3, cycles: 2 };
+
+  return { mnemonic: 'NOP', operands: [], length: 1, cycles: 1 };
 };

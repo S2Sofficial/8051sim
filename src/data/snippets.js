@@ -1,3 +1,137 @@
+export const TRAINER_KIT_PRESETS = {
+    st8051: [
+        {
+            id: 'st-counter',
+            title: 'ST8051: Hex Up-Counter + RS232',
+            desc: 'Counts 00-FF on ST8051-01 Display (P1) and sends bytes via SBUF/RS232.',
+            code: `; ST8051-01 Trainer: Hex Counter on Display & RS232
+ORG 2000H
+    MOV SCON, #40H   ; UART Mode 1
+    MOV TMOD, #20H   ; Timer 1 Mode 2
+    MOV TH1, #0FDH   ; 9600 baud
+    SETB TR1         ; Start Timer 1
+    MOV A, #00H
+    MOV R0, #00H
+LOOP:
+    MOV P1, A        ; Output count to Data Display
+    MOV SBUF, A      ; Send byte via RS232
+WAIT_TX:
+    JNB TI, WAIT_TX  ; Wait for UART frame complete
+    CLR TI           ; Clear TI flag
+    INC A
+    MOV R2, #04H
+DLY:
+    DJNZ R2, DLY
+    SJMP LOOP
+END`
+        },
+        {
+            id: 'st-add',
+            title: 'ST8051: 8-Bit Addition (25H + 1AH)',
+            desc: 'Adds 25H + 1AH, stores 3FH at IRAM 30H and shows on P1 data display.',
+            code: `; ST8051-01 Trainer: Add 25H + 1AH -> Store at 30H & P1
+ORG 2000H
+    MOV A, #25H
+    MOV R1, #1AH
+    ADD A, R1        ; A = 3FH
+    MOV 30H, A       ; Save result in IRAM 30H
+    MOV P1, A        ; Show 3F on right 2 digits
+DONE:
+    SJMP DONE
+END`
+        },
+        {
+            id: 'st-rotate',
+            title: 'ST8051: Bit Shift & 6264 XRAM Write',
+            desc: 'Shifts bit pattern on P1 and writes sequentially to external 6264 SRAM.',
+            code: `; ST8051-01 Trainer: Shift Bit Pattern & Write 6264 RAM
+ORG 2000H
+    MOV DPTR, #2100H
+    MOV A, #01H
+NEXT:
+    MOV P1, A
+    MOVX @DPTR, A    ; Write to external 6264 SRAM
+    INC DPTR
+    RL A
+    MOV R3, #03H
+WAIT:
+    DJNZ R3, WAIT
+    SJMP NEXT
+END`
+        }
+    ],
+    at89s51: [
+        {
+            id: 'at-chaser',
+            title: 'AT89S51: 8-LED Knight Rider + 7-Seg',
+            desc: 'Chases 8 output LEDs on P1 while cycling 0-9 on 7-segment display (P0/P2).',
+            code: `; AT89S51 Dev Board: LED Chaser on P1 + 7-Seg on P0
+ORG 0000H
+    MOV A, #01H
+    MOV R1, #00H
+    MOV DPTR, #SEGTBL
+LOOP:
+    MOV P1, A        ; Drive LED1..LED8
+    PUSH ACC
+    MOV A, R1
+    MOVC A, @A+DPTR  ; Lookup 7-segment code
+    MOV P0, A        ; Drive SEG1/SEG2 segments
+    MOV P2, #03H     ; Enable both 7-seg digits
+    POP ACC
+    RL A
+    INC R1
+    CJNE R1, #10, CONT
+    MOV R1, #00H
+CONT:
+    MOV R2, #04H
+DLY:
+    DJNZ R2, DLY
+    SJMP LOOP
+SEGTBL:
+    DB 3FH, 06H, 5BH, 4FH, 66H, 6DH, 7DH, 07H, 7FH, 6FH
+END`
+        },
+        {
+            id: 'at-motor-buzz',
+            title: 'AT89S51: L293D Motor + Buzzer Sequence',
+            desc: 'Alternates L293D Motor CW/CCW on P2.4/P2.5, beeps piezo on P2.3, shows C/d on 7-seg.',
+            code: `; AT89S51 Dev Board: L293D Motor CW/CCW & Buzzer (P2.3)
+ORG 0000H
+MAIN:
+    MOV P1, #0FH     ; Lower 4 LEDs ON
+    MOV P0, #39H     ; 'C' on 7-Segment (CW)
+    MOV P2, #1BH     ; P2.4=1,P2.5=0 (Motor CW) + Buzzer ON
+    MOV R2, #06H
+D1:
+    DJNZ R2, D1
+    MOV P1, #0F0H    ; Upper 4 LEDs ON
+    MOV P0, #5EH     ; 'd' on 7-Segment (CCW)
+    MOV P2, #23H     ; P2.4=0,P2.5=1 (Motor CCW) + Buzzer OFF
+    MOV R2, #06H
+D2:
+    DJNZ R2, D2
+    SJMP MAIN
+END`
+        },
+        {
+            id: 'at-switches',
+            title: 'AT89S51: 8 Switches (P3) -> 8 LEDs (P1)',
+            desc: 'Reads tactile switches SW1-SW8 (P3 active-low) and mirrors to LED1-LED8 & 7-seg.',
+            code: `; AT89S51 Dev Board: Read SW1..SW8 (P3) -> Mirror to LED1..LED8
+; Press any tactile switch SW1-SW8 on the board!
+ORG 0000H
+READ:
+    MOV A, P3        ; Read 8 switches (active low)
+    CPL A            ; Invert so pressed switch lights LED
+    MOV P1, A        ; Output to 8 Output LEDs
+    MOV P0, A        ; Mirror pattern to 7-seg
+    MOV P2, #03H
+    SJMP READ
+END`
+        }
+    ]
+};
+
 export const SNIPPET_CATEGORIES = [
     {
         name: "I/O & LEDs",
@@ -417,6 +551,13 @@ FACT_LOOP:
     SJMP $
 END`
             }
+        ]
+    },
+    {
+        name: "Trainer Kits",
+        items: [
+            ...TRAINER_KIT_PRESETS.st8051,
+            ...TRAINER_KIT_PRESETS.at89s51,
         ]
     }
 ];
