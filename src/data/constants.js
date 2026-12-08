@@ -25,6 +25,7 @@ export const INSTRUCTION_SET = {
   LJMP: { desc: "Long Jump", syntax: "LJMP <address>" },
   SJMP: { desc: "Short Jump", syntax: "SJMP <rel_addr>" },
   AJMP: { desc: "Absolute Jump", syntax: "AJMP <address>" },
+  JMP: { desc: "Indirect Jump", syntax: "JMP @A+DPTR" },
   JZ: { desc: "Jump if Accumulator Zero", syntax: "JZ <rel_addr>" },
   JNZ: { desc: "Jump if Accumulator Not Zero", syntax: "JNZ <rel_addr>" },
   JC: { desc: "Jump if Carry Set", syntax: "JC <rel_addr>" },
@@ -44,8 +45,13 @@ export const INSTRUCTION_SET = {
   ORG: { desc: "Set Origin Address", syntax: "ORG <address>" },
   END: { desc: "End of Assembly", syntax: "END" },
   EQU: { desc: "Define Constant/Symbol", syntax: "<Symbol> EQU <Value>" },
+  SET: { desc: "Define Mutable Symbol", syntax: "<Symbol> SET <Value>" },
+  BIT: { desc: "Define Bit Symbol", syntax: "<Symbol> BIT <BitAddress>" },
+  DATA: { desc: "Define Data Address", syntax: "<Symbol> DATA <Address>" },
   SETB: { desc: "Set Bit", syntax: "SETB <bit>" },
-  DB: { desc: "Define Byte", syntax: "DB <byte>" }
+  DB: { desc: "Define Byte", syntax: "DB <byte>" },
+  DW: { desc: "Define Word", syntax: "DW <word>" },
+  DS: { desc: "Define Storage", syntax: "DS <count>" }
 };
 
 export const SFR_MAP = {
@@ -70,6 +76,41 @@ export const SFR_MAP = {
   PSW: 0xD0,
   ACC: 0xE0,
   B: 0xF0,
+};
+
+// Standard MCS-51 bit-addressable SFR bits (0x80..0xFF)
+export const BIT_MAP = {
+  // TCON (0x88)
+  IT0: 0x88, IE0: 0x89, IT1: 0x8A, IE1: 0x8B,
+  TR0: 0x8C, TF0: 0x8D, TR1: 0x8E, TF1: 0x8F,
+  // SCON (0x98)
+  RI: 0x98, TI: 0x99, RB8: 0x9A, TB8: 0x9B,
+  REN: 0x9C, SM2: 0x9D, SM1: 0x9E, SM0: 0x9F,
+  // IE (0xA8)
+  EX0: 0xA8, ET0: 0xA9, EX1: 0xAA, ET1: 0xAB,
+  ES: 0xAC, EA: 0xAF,
+  // P3 alternate functions (0xB0)
+  RXD: 0xB0, TXD: 0xB1, INT0: 0xB2, INT1: 0xB3,
+  T0: 0xB4, T1: 0xB5, WR: 0xB6, RD: 0xB7,
+  // IP (0xB8)
+  PX0: 0xB8, PT0: 0xB9, PX1: 0xBA, PT1: 0xBB,
+  PS: 0xBC,
+  // PSW (0xD0)
+  P: 0xD0, F1: 0xD1, OV: 0xD2, RS0: 0xD3,
+  RS1: 0xD4, F0: 0xD5, AC: 0xD6, CY: 0xD7, C: 0xD7,
+};
+
+export const XTAL_PRESETS = [
+  { label: '11.0592 MHz (UART Standard)', hz: 11059200 },
+  { label: '12.0000 MHz (1 µs/cycle)', hz: 12000000 },
+  { label: '24.0000 MHz (High Speed)', hz: 24000000 },
+];
+
+export const UART_MODES = {
+  0: { name: 'Mode 0', short: 'Shift Reg', bits: 8, desc: '8-bit synchronous shift register (fosc/12)', usesTimer1: false },
+  1: { name: 'Mode 1', short: '8-bit UART', bits: 10, desc: '8-bit UART, variable baud via Timer 1', usesTimer1: true },
+  2: { name: 'Mode 2', short: '9-bit Fixed', bits: 11, desc: '9-bit UART, fixed baud (fosc/64 or fosc/32)', usesTimer1: false },
+  3: { name: 'Mode 3', short: '9-bit UART', bits: 11, desc: '9-bit UART, variable baud via Timer 1', usesTimer1: true },
 };
 
 export const THEMES = {

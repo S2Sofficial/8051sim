@@ -1,32 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { BookOpen, X, Copy, Check } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpen, X, Copy, Check, ArrowUpRight } from 'lucide-react';
 import { THEMES } from '../data/constants';
 import { SNIPPET_CATEGORIES } from '../data/snippets';
 import SyntaxHighlighter from './SyntaxHighlighter';
 
-const SnippetsModal = ({ isOpen, onClose, isDark }) => {
-    const [selectedCategory, setSelectedCategory] = useState(0);
+const SnippetsModalBody = ({ onClose, isDark, onLoadSnippet }) => {
     const [selectedSnippet, setSelectedSnippet] = useState(SNIPPET_CATEGORIES[0].items[0]);
     const [copiedId, setCopiedId] = useState(null);
     const [mobilePane, setMobilePane] = useState('code');
 
-    useEffect(() => {
-        if(isOpen) {
-            setSelectedCategory(0);
-            setSelectedSnippet(SNIPPET_CATEGORIES[0].items[0]);
-            setMobilePane('code');
-        }
-    }, [isOpen]);
-
-    if (!isOpen) return null;
-
     const modalTheme = isDark ? THEMES.dark : THEMES.light;
+
     const handleCopy = async (text) => {
         try {
             await navigator.clipboard.writeText(text);
             setCopiedId(selectedSnippet.id);
             setTimeout(() => setCopiedId(null), 2000);
-        } catch (err) {
+        } catch {
             const textArea = document.createElement("textarea");
             textArea.value = text;
             document.body.appendChild(textArea);
@@ -37,6 +27,14 @@ const SnippetsModal = ({ isOpen, onClose, isDark }) => {
             setTimeout(() => setCopiedId(null), 2000);
         }
     };
+
+    const handleLoad = () => {
+        if (onLoadSnippet) {
+            onLoadSnippet(selectedSnippet.code);
+        }
+        onClose();
+    };
+
     return (
         <div
             className={`fixed inset-0 z-50 flex items-center justify-center ${modalTheme.modalOverlay} p-3 md:p-4`}
@@ -84,7 +82,6 @@ const SnippetsModal = ({ isOpen, onClose, isDark }) => {
                                             key={snippet.id}
                                             onClick={() => {
                                                 setSelectedSnippet(snippet);
-                                                setSelectedCategory(catIdx);
                                                 setMobilePane('code');
                                             }}
                                             className={`w-full text-left px-4 py-3 md:py-2 text-sm border-l-2 transition-colors ${selectedSnippet.id === snippet.id ? `border-[#b58900] ${modalTheme.select} font-medium` : `border-transparent ${modalTheme.text} hover:${modalTheme.button.replace('hover:', '')} opacity-80 hover:opacity-100`}`}
@@ -104,13 +101,24 @@ const SnippetsModal = ({ isOpen, onClose, isDark }) => {
                                 <h3 className={`${modalTheme.accent} font-bold text-lg md:text-xl leading-tight`}>{selectedSnippet.title}</h3>
                                 <p className={`${modalTheme.textMuted} text-sm mt-1 leading-6`}>{selectedSnippet.desc}</p>
                             </div>
-                            <button 
-                                onClick={() => handleCopy(selectedSnippet.code)}
-                                className={`self-start sm:self-auto flex items-center gap-2 px-3 py-2 rounded text-xs font-bold transition-all shadow-sm ${copiedId === selectedSnippet.id ? 'bg-green-600 text-white' : `${isDark ? 'bg-slate-700 hover:bg-slate-600' : 'bg-stone-200 hover:bg-stone-300'} ${modalTheme.text}`}`}
-                            >
-                                {copiedId === selectedSnippet.id ? <Check className="w-3 h-3"/> : <Copy className="w-3 h-3"/>}
-                                {copiedId === selectedSnippet.id ? "Copied" : "Copy"}
-                            </button>
+                            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                                {onLoadSnippet && (
+                                    <button
+                                        onClick={handleLoad}
+                                        className="flex items-center gap-1.5 px-3 py-2 rounded text-xs font-bold transition-all shadow-sm bg-[#2aa198] hover:bg-[#207c74] text-white"
+                                    >
+                                        <ArrowUpRight className="w-3.5 h-3.5" />
+                                        Load
+                                    </button>
+                                )}
+                                <button
+                                    onClick={() => handleCopy(selectedSnippet.code)}
+                                    className={`flex items-center gap-2 px-3 py-2 rounded text-xs font-bold transition-all shadow-sm ${copiedId === selectedSnippet.id ? 'bg-green-600 text-white' : `${isDark ? 'bg-slate-700 hover:bg-slate-600' : 'bg-stone-200 hover:bg-stone-300'} ${modalTheme.text}`}`}
+                                >
+                                    {copiedId === selectedSnippet.id ? <Check className="w-3 h-3"/> : <Copy className="w-3 h-3"/>}
+                                    {copiedId === selectedSnippet.id ? "Copied" : "Copy"}
+                                </button>
+                            </div>
                         </div>
                         <div className="flex-1 overflow-auto relative p-3 md:p-4 min-h-0">
                             <div className={`absolute inset-0 p-3 md:p-4 min-h-full ${isDark ? 'bg-[#0f172a]' : 'bg-[#fdf6e3]'}`}>
@@ -122,6 +130,11 @@ const SnippetsModal = ({ isOpen, onClose, isDark }) => {
             </div>
         </div>
     );
+};
+
+const SnippetsModal = ({ isOpen, onClose, isDark, onLoadSnippet }) => {
+    if (!isOpen) return null;
+    return <SnippetsModalBody onClose={onClose} isDark={isDark} onLoadSnippet={onLoadSnippet} />;
 };
 
 export default SnippetsModal;

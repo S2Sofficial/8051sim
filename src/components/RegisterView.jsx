@@ -19,7 +19,7 @@ const RegisterView = ({ state, theme }) => {
             <div className="flex flex-col"><span className={theme.textMuted}>A</span><span className={`font-bold ${theme.accent}`}>{state.A.toString(16).toUpperCase().padStart(2,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>B</span><span className="font-bold">{state.B.toString(16).toUpperCase().padStart(2,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>SP</span><span>{state.SP.toString(16).toUpperCase().padStart(2,'0')}</span></div>
-            <div className="flex flex-col"><span className={theme.textMuted}>PC</span><span className="text-[#38bdf8]">{state.PC}</span></div>
+            <div className="flex flex-col"><span className={theme.textMuted}>PC</span><span className="text-[#38bdf8]">{state.PC.toString(16).toUpperCase().padStart(4,'0')}H</span></div>
             <div className="col-span-2 flex flex-col"><span className={theme.textMuted}>DPTR</span><span>{state.DPTR.toString(16).toUpperCase().padStart(4,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>PSW</span><span>{state.PSW.toString(16).toUpperCase().padStart(2,'0')}</span></div>
             <div className="flex flex-col"><span className={theme.textMuted}>CYCLES</span><span>{state.cycles}</span></div>

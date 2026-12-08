@@ -1,11 +1,3 @@
-// export const SNIPPET_CATEGORIES = [
-//     // ... PASTE THE ENTIRE SNIPPET_CATEGORIES ARRAY FROM THE ORIGINAL FILE HERE ...
-//     // It starts with { name: "I/O & LEDs", items: [...] }
-//     // and ends with the closing ] bracket.
-// ];
-
-// // Helper to get default code
-// export const DEFAULT_CODE = SNIPPET_CATEGORIES[0]?.items[0]?.code || "";
 export const SNIPPET_CATEGORIES = [
     {
         name: "I/O & LEDs",
@@ -60,6 +52,103 @@ D1: MOV R1, #100
 D2: DJNZ R1, D2
     DJNZ R0, D1
     RET
+END`
+            }
+        ]
+    },
+    {
+        name: "Serial & UART",
+        items: [
+            {
+                id: 'serial_hello',
+                title: "Serial TX (9600 Baud)",
+                desc: "Transmit '8051!' via UART Mode 1 using Timer 1 (9600 bps @ 11.0592 MHz).",
+                code: `ORG 0000H
+    MOV TMOD, #20H  ; Timer 1 Mode 2 (auto-reload)
+    MOV TH1, #0FDH  ; 9600 baud @ 11.0592 MHz
+    MOV TL1, #0FDH  ; Preload TL1
+    SETB TR1        ; Start Timer 1
+    MOV SCON, #50H  ; Mode 1 (8-bit UART), REN=1
+
+    MOV DPTR, #MSG
+NEXT_CHAR:
+    CLR A
+    MOVC A, @A+DPTR
+    JZ DONE
+    MOV SBUF, A     ; Start serial transmission
+WAIT_TX:
+    JNB TI, WAIT_TX ; Wait for TX complete
+    CLR TI          ; Clear TI flag
+    INC DPTR
+    SJMP NEXT_CHAR
+
+DONE:
+    SJMP $
+
+MSG:
+    DB '8051!', 0DH, 0AH, 0
+END`
+            },
+            {
+                id: 'serial_echo',
+                title: "Serial Echo (RX -> TX)",
+                desc: "Receive characters from Serial Monitor and echo them back in Mode 1.",
+                code: `ORG 0000H
+    MOV TMOD, #20H  ; Timer 1 Mode 2
+    MOV TH1, #0FDH  ; 9600 baud
+    MOV TL1, #0FDH
+    SETB TR1        ; Start Timer 1
+    MOV SCON, #50H  ; Mode 1, REN=1
+
+ECHO_LOOP:
+    JNB RI, ECHO_LOOP ; Wait for incoming byte
+    MOV A, SBUF       ; Read RX SBUF
+    CLR RI            ; Clear RI flag
+    MOV SBUF, A       ; Echo byte to TX SBUF
+WAIT_TX:
+    JNB TI, WAIT_TX   ; Wait for TX complete
+    CLR TI            ; Clear TI flag
+    SJMP ECHO_LOOP
+END`
+            },
+            {
+                id: 'serial_irq',
+                title: "Serial Interrupt (0023H)",
+                desc: "Interrupt-driven UART echo using vector ORG 0023H (toggle P1.0 per byte).",
+                code: `ORG 0000H
+    LJMP MAIN
+
+ORG 0023H           ; Serial Interrupt Vector
+    LJMP SERIAL_ISR
+
+ORG 0030H
+MAIN:
+    MOV TMOD, #20H  ; Timer 1 Mode 2
+    MOV TH1, #0FDH  ; 9600 baud
+    MOV TL1, #0FDH
+    SETB TR1        ; Start Timer 1
+    MOV SCON, #50H  ; Mode 1, REN=1
+    MOV IE, #90H    ; EA=1, ES=1
+
+    MOV SBUF, #'O'  ; Send initial greeting 'OK'
+    LCALL WAIT_IDLE
+IDLE:
+    SJMP IDLE       ; Wait for RX interrupts
+
+WAIT_IDLE:
+    RET
+
+SERIAL_ISR:
+    JNB TI, CHECK_RX
+    CLR TI          ; Clear TX flag in software
+CHECK_RX:
+    JNB RI, ISR_DONE
+    MOV A, SBUF     ; Read received byte
+    CLR RI          ; Clear RX flag in software
+    CPL P1.0        ; Toggle LED on P1.0
+    MOV SBUF, A     ; Echo byte back
+ISR_DONE:
+    RETI
 END`
             }
         ]

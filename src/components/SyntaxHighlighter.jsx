@@ -19,7 +19,7 @@ const SyntaxHighlighter = ({ code, isDark }) => (
                 if (INSTRUCTION_SET[upper]) return <span key={j} className={`${colors.mnemonic} font-bold`}>{token}</span>;
                 if (token.endsWith(':')) return <span key={j} className={`${colors.label} font-bold`}>{token}</span>;
                 if (token.startsWith('#')) return <span key={j} className={colors.imm}>{token}</span>;
-                if (token.match(/^[0-9A-Fa-f]+[Hh]$/)) return <span key={j} className={colors.hex}>{token}</span>;
+                if (/^(?:0x[0-9A-Fa-f]+|[0-9][0-9A-Fa-f]*[Hh]|0b[01]+|[01]+[Bb])$/.test(token)) return <span key={j} className={colors.hex}>{token}</span>;
                 return <span key={j} className={colors.default}>{token}</span>;
             });
             return (

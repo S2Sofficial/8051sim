@@ -1,20 +1,18 @@
 import React, { useEffect, useRef } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, RotateCcw } from 'lucide-react';
 
-export default function ResetDialog({ isOpen, onClose, theme }) {
+export default function ResetDialog({ isOpen, onClose, onResetAndRun, theme }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // Handle outside click dismissal
     const handleClickOutside = (e) => {
       if (dialogRef.current && !dialogRef.current.contains(e.target)) {
         onClose();
       }
     };
 
-    // Handle escape key dismissal
     const handleEscapeKey = (e) => {
       if (e.key === 'Escape') {
         onClose();
@@ -51,19 +49,35 @@ export default function ResetDialog({ isOpen, onClose, theme }) {
             <div className="flex-grow">
               <h2 className={`text-base sm:text-lg font-bold ${theme.text}`}>Code Changed</h2>
               <p className={`${theme.textMuted} text-sm mt-1`}>
-                The assembly code has been modified. Please reset the simulation before running to load the new code.
+                The assembly code has been modified. Reset the simulation to assemble and load your updated program.
               </p>
+              {onResetAndRun && (
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onResetAndRun}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#2aa198] hover:bg-[#207c74] text-white transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset &amp; Run
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${theme.border} ${theme.button} ${theme.textMuted}`}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Quick dismiss hint */}
-            <div className={`text-xs ${theme.textMuted} flex-shrink-0 text-right`}>
+            <div className={`text-xs ${theme.textMuted} flex-shrink-0 text-right hidden sm:block`}>
               Click outside<br/>to dismiss
             </div>
           </div>
 
-          {/* Progress indicator showing it's dismissible */}
           <div className={`mt-3 h-1 w-full ${theme.border} rounded-full overflow-hidden bg-opacity-20`}>
-            <div className={`h-full bg-orange-400 animate-pulse`} style={{width: '100%'}} />
+            <div className="h-full bg-orange-400 animate-pulse" style={{width: '100%'}} />
           </div>
         </div>
       </div>
