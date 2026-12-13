@@ -8,7 +8,7 @@ import {
 import { Loader, LogIn } from 'lucide-react';
 import './AuthUI.css';
 
-const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+import { getClerkConfigIssue, isClerkConfigured } from '../utils/clerkConfig';
 
 const SignedInProfile = () => {
   const { user } = useUser();
@@ -56,16 +56,18 @@ export const AuthUI = () => {
     };
   }, []);
 
-  if (!clerkPublishableKey) {
+  if (!isClerkConfigured) {
+    const configIssue = getClerkConfigIssue();
     return (
-      <div className="auth-signin-container">
+      <div className="auth-signin-container" title={configIssue}>
         <button
           className="auth-sign-in-btn"
           type="button"
-          title="Add VITE_CLERK_PUBLISHABLE_KEY to .env.local to enable Clerk login"
+          disabled
+          aria-label={configIssue}
         >
           <LogIn className="auth-icon" size={16} />
-          Login
+          Auth Off
         </button>
       </div>
     );

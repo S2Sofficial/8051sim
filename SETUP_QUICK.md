@@ -38,11 +38,11 @@ npm run preview
 
 ## Common Issues
 
-1. Login button appears but auth modal does not open:
-Set a valid `VITE_CLERK_PUBLISHABLE_KEY`, then restart `npm run dev`.
+1. Header shows `Auth Off` button and Trainer Kit says sign-in is not configured:
+Set a valid `VITE_CLERK_PUBLISHABLE_KEY` (`pk_test_...` or `pk_live_...`), then restart `npm run dev`.
 
 2. Blank auth state in UI:
-Confirm `src/main.jsx` wraps the app with `ClerkProvider`.
+Confirm `src/main.jsx` wraps the app with `ClerkProvider` and `ClerkAuthStateProvider` when `isClerkConfigured` is true.
 
 3. Env changes do not reflect:
 Stop and restart the dev server.
@@ -54,4 +54,4 @@ Stop and restart the dev server.
 
 ---
 
-**Ready to start?** → Run `cp .env.example .env.local` and fill in your Firebase credentials!
+**Ready to start?** → Run `cp .env.example .env.local` and set your Clerk publishable key (`VITE_CLERK_PUBLISHABLE_KEY`) if you want to enable Trainer Kit sign-in (guest features work without any setup).

@@ -21,6 +21,8 @@ import {
   TerminalSquare,
   Trash2,
   CircuitBoard,
+  Lock,
+  LayoutGrid,
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 
@@ -49,6 +51,21 @@ import ResetDialog from './components/ResetDialog';
 import ErrorTerminal from './components/ErrorTerminal';
 import ThemePicker from './components/ThemePicker';
 import TrainerKitView from './components/trainer/TrainerKitView';
+import ProtectedFeature from './components/ProtectedFeature';
+import GuestUpgradePrompt from './components/GuestUpgradePrompt';
+import EmbeddedPortalSidebar from './components/EmbeddedPortalSidebar';
+import { useSafeClerkAuth } from './utils/clerkConfig';
+import {
+  GUEST_RUN_LIMIT,
+  loadSavedCode,
+  saveEditorCode,
+  loadWorkspaceOpen,
+  saveWorkspaceOpen,
+  loadActiveView,
+  saveActiveView,
+  loadGuestRunCount,
+  saveGuestRunCount,
+} from './utils/storage';
 
 const SPEED_PRESETS = {
   slow: { label: '10 Hz', intervalMs: 100, stepsPerTick: 1 },
@@ -61,7 +78,7 @@ const MAX_TRACE_ENTRIES = 500;
 const MAX_SERIAL_ENTRIES = 2000;
 
 export default function App() {
-  const [hasStarted, setHasStarted] = useState(false);
+  const [hasStarted, setHasStarted] = useState(() => loadWorkspaceOpen());
   const [themeId, setThemeId] = useState(() => {
     const savedId = localStorage.getItem('8051_theme_id');
     if (savedId && THEMES[savedId]) return savedId;
@@ -78,16 +95,27 @@ export default function App() {
     document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
   }, [theme.id, isDarkMode]);
 
-  const codeRef = useRef(DEFAULT_CODE);
+  useEffect(() => {
+    saveWorkspaceOpen(hasStarted);
+  }, [hasStarted]);
+
+  const [initialCodeBundle] = useState(() => {
+    const savedCode = loadSavedCode(DEFAULT_CODE);
+    return {
+      code: savedCode,
+      assembled: assemble8051(savedCode),
+    };
+  });
+  const codeRef = useRef(initialCodeBundle.code);
   const isModifiedRef = useRef(false);
-  const [editorInitialCode, setEditorInitialCode] = useState(DEFAULT_CODE);
+  const [editorInitialCode, setEditorInitialCode] = useState(initialCodeBundle.code);
   const [editorSession, setEditorSession] = useState(0);
 
-  const [program, setProgram] = useState(() => assemble8051(DEFAULT_CODE));
-  const programRef = useRef(program);
-  const [hexProgram, setHexProgram] = useState(program);
+  const [program, setProgram] = useState(initialCodeBundle.assembled);
+  const programRef = useRef(initialCodeBundle.assembled);
+  const [hexProgram, setHexProgram] = useState(initialCodeBundle.assembled);
 
-  const [cpu, setCpu] = useState(() => createInitialCpuState(program.entryPc));
+  const [cpu, setCpu] = useState(() => createInitialCpuState(initialCodeBundle.assembled.entryPc));
   const cpuRef = useRef(cpu);
 
   const [isRunning, setIsRunning] = useState(false);
@@ -96,10 +124,43 @@ export default function App() {
   const [uartClockMode, setUartClockMode] = useState('accurate');
   const [ramPage, setRamPage] = useState('lower');
 
-  const [view, setView] = useState('sim');
+  const [view, setView] = useState(() => loadActiveView('sim'));
   const [selectedKit, setSelectedKit] = useState('st8051');
   const [boardPowered, setBoardPowered] = useState(true);
   const [trainerExpanded, setTrainerExpanded] = useState(false);
+  const [isPortalOpen, setIsPortalOpen] = useState(false);
+  const [guestRunsUsed, setGuestRunsUsed] = useState(() => loadGuestRunCount());
+  const guestRunsRef = useRef(guestRunsUsed);
+  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
+  const { isConfigured: isClerkConfigured, isLoaded: isAuthLoaded, isSignedIn } = useSafeClerkAuth();
+  const canAccessTrainer = isClerkConfigured && isSignedIn;
+  const isGuestMode = !isClerkConfigured || !isSignedIn;
+
+  useEffect(() => {
+    saveActiveView(view);
+  }, [view]);
+
+  useEffect(() => {
+    const persistCurrentCode = () => saveEditorCode(codeRef.current);
+    window.addEventListener('beforeunload', persistCurrentCode);
+    return () => window.removeEventListener('beforeunload', persistCurrentCode);
+  }, []);
+
+  const commitGuestRuns = useCallback((nextCount) => {
+    const safeCount = Math.max(0, nextCount);
+    guestRunsRef.current = safeCount;
+    setGuestRunsUsed(safeCount);
+    saveGuestRunCount(safeCount);
+  }, []);
+
+  const ensureCanRunAsGuest = useCallback(() => {
+    if (isClerkConfigured && !isAuthLoaded) return false;
+    if (isGuestMode && guestRunsRef.current >= GUEST_RUN_LIMIT) {
+      setShowUpgradePrompt(true);
+      return false;
+    }
+    return true;
+  }, [isAuthLoaded, isClerkConfigured, isGuestMode]);
   const [hexSubView, setHexSubView] = useState('listing');
   const [hexCopied, setHexCopied] = useState(false);
 
@@ -138,6 +199,7 @@ export default function App() {
 
   const handleCodeChange = useCallback((nextCode) => {
     codeRef.current = nextCode;
+    saveEditorCode(nextCode);
     if (!isModifiedRef.current) {
       isModifiedRef.current = true;
       setIsModified(true);
@@ -169,12 +231,24 @@ export default function App() {
     }
 
     setErrorMsg(null);
-    setIsRunning(Boolean(autoRun));
+    if (autoRun) {
+      if (!ensureCanRunAsGuest()) {
+        setIsRunning(false);
+        return false;
+      }
+      if (isGuestMode) {
+        commitGuestRuns(guestRunsRef.current + 1);
+      }
+      setIsRunning(true);
+    } else {
+      setIsRunning(false);
+    }
     return true;
-  }, [commitCpu, recordError]);
+  }, [commitCpu, commitGuestRuns, ensureCanRunAsGuest, isGuestMode, recordError]);
 
   const handleLoadSnippet = useCallback((snippetCode) => {
     codeRef.current = snippetCode;
+    saveEditorCode(snippetCode);
     setEditorInitialCode(snippetCode);
     setEditorSession((s) => s + 1);
     const assembled = assemble8051(snippetCode);
@@ -270,12 +344,13 @@ export default function App() {
   }, [commitCpu, recordError, uartClockMode, xtalHz]);
 
   const stepSim = useCallback(() => {
+    if (!ensureCanRunAsGuest()) return;
     if (codeDirty) {
       setShowResetDialog(true);
       return;
     }
     runSteps(1);
-  }, [codeDirty, runSteps]);
+  }, [codeDirty, ensureCanRunAsGuest, runSteps]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -366,15 +441,27 @@ export default function App() {
 
   const activeLineIndex = program.addressToLine[cpu.PC] ?? -1;
   const ramStart = ramPage === 'lower' ? 0 : 128;
-  const isTrainerFull = view === 'trainer' && trainerExpanded;
+  const isTrainerFull = view === 'trainer' && trainerExpanded && canAccessTrainer;
 
   return (
     <div className={`flex flex-col min-h-screen lg:h-screen lg:overflow-hidden ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
       <header className={`flex-none p-4 lg:px-6 border-b ${theme.border} ${theme.header} shadow-sm z-20`}>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#cb4b16] rounded-sm flex items-center justify-center shadow-md"><Cpu className="text-white w-5 h-5" /></div>
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <div className="w-8 h-8 bg-[#cb4b16] rounded-sm flex items-center justify-center shadow-md shrink-0"><Cpu className="text-white w-5 h-5" /></div>
             <h1 className={`text-2xl font-bold tracking-tight ${theme.text} font-mono`}>8051<span className={theme.accent}>.sim</span></h1>
+            <button
+              type="button"
+              onClick={() => setIsPortalOpen((prev) => !prev)}
+              aria-expanded={isPortalOpen}
+              className={`px-2.5 py-1.5 rounded-md border text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${theme.border} ${
+                isPortalOpen ? theme.select : `${theme.card} ${theme.text} ${theme.button}`
+              }`}
+              title="Open Embedded.sim hardware board portal"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Embedded.sim</span>
+            </button>
             <div className="ml-auto flex items-center gap-2 xl:hidden">
               <button
                 onClick={() => setShowErrorTerminal(true)}
@@ -398,7 +485,21 @@ export default function App() {
               </div>
               <div className={`flex flex-wrap ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
                 <button onClick={() => setView('sim')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3"/> Simulator</button>
-                <button onClick={() => setView('trainer')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trainer' ? theme.select : theme.button}`}><CircuitBoard className="w-3 h-3"/> Trainer Kit</button>
+                <button
+                  onClick={() => setView('trainer')}
+                  title={
+                    canAccessTrainer
+                      ? 'Open interactive Trainer Kit'
+                      : isClerkConfigured
+                        ? 'Sign in required to open Trainer Kit'
+                        : 'Clerk sign-in is not configured'
+                  }
+                  className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trainer' ? theme.select : theme.button}`}
+                >
+                  <CircuitBoard className="w-3 h-3"/>
+                  Trainer Kit
+                  {!canAccessTrainer && <Lock className="w-3 h-3 opacity-75" aria-hidden="true" />}
+                </button>
                 <button onClick={() => setView('serial')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'serial' ? theme.select : theme.button}`}>
                   <Terminal className="w-3 h-3"/> Serial
                   {serialLog.length > 0 && (
@@ -410,7 +511,7 @@ export default function App() {
                 <button onClick={() => setView('trace')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3"/> Trace</button>
                 <button onClick={handleOpenHexView} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3"/> Hex</button>
               </div>
-              {(view === 'sim' || view === 'trainer' || view === 'serial') && (
+              {(view === 'sim' || (view === 'trainer' && canAccessTrainer) || view === 'serial') && (
                 <div className={`flex items-center gap-1 ${theme.card} p-1 rounded border ${theme.border}`}>
                   <button onClick={() => resetSim(false)} className={`p-2 rounded ${isModified ? 'text-[#d33682] animate-pulse' : theme.textMuted} ${theme.button}`} title="Reset & Assemble"><RotateCcw className="w-4 h-4" /></button>
                   <button
@@ -426,7 +527,12 @@ export default function App() {
                   <button
                     onClick={() => {
                       if (view === 'trainer' && !boardPowered) return;
+                      if (isRunning) {
+                        setIsRunning(false);
+                        return;
+                      }
                       if (codeDirty) {
+                        if (!ensureCanRunAsGuest()) return;
                         setShowResetDialog(true);
                         return;
                       }
@@ -434,12 +540,34 @@ export default function App() {
                         setShowErrorTerminal(true);
                         return;
                       }
-                      setIsRunning(!isRunning);
+                      if (!ensureCanRunAsGuest()) return;
+                      if (isGuestMode) {
+                        commitGuestRuns(guestRunsRef.current + 1);
+                      }
+                      setIsRunning(true);
                     }}
                     className={`p-2 rounded flex items-center gap-2 font-bold text-xs px-3 shadow-sm transition-all ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''} ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
                   >
                     {isRunning ? <><Pause className="w-3 h-3"/> PAUSE</> : <><Play className="w-3 h-3"/> RUN</>}
                   </button>
+                  {isGuestMode && (
+                    <button
+                      type="button"
+                      onClick={() => setShowUpgradePrompt(true)}
+                      className={`px-2 py-1 rounded text-[10px] font-mono font-bold border ${theme.border} ${
+                        guestRunsUsed >= GUEST_RUN_LIMIT
+                          ? theme.statusWarn
+                          : `${theme.header} ${theme.textMuted}`
+                      } ${theme.button} cursor-pointer`}
+                      title={
+                        guestRunsUsed >= GUEST_RUN_LIMIT
+                          ? 'Free device run limit reached (10/10). Click to sign in.'
+                          : `${Math.max(0, GUEST_RUN_LIMIT - guestRunsUsed)} of ${GUEST_RUN_LIMIT} free guest runs remaining on this device`
+                      }
+                    >
+                      {Math.min(guestRunsUsed, GUEST_RUN_LIMIT)}/{GUEST_RUN_LIMIT} runs
+                    </button>
+                  )}
                   <select
                     value={speedPreset}
                     onChange={(e) => setSpeedPreset(e.target.value)}
@@ -498,7 +626,30 @@ export default function App() {
         theme={theme}
       />
 
-      <main className={`flex-1 overflow-y-auto lg:overflow-hidden p-2 lg:p-4 grid grid-cols-1 ${isTrainerFull ? '' : 'lg:grid-cols-2'} gap-4`}>
+      <GuestUpgradePrompt
+        isOpen={showUpgradePrompt && isGuestMode}
+        onClose={() => setShowUpgradePrompt(false)}
+        theme={theme}
+        isDarkMode={isDarkMode}
+        runsUsed={guestRunsUsed}
+        maxRuns={GUEST_RUN_LIMIT}
+        hasClerk={isClerkConfigured}
+      />
+
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
+        <EmbeddedPortalSidebar
+          isOpen={isPortalOpen}
+          onClose={() => setIsPortalOpen(false)}
+          theme={theme}
+          isDarkMode={isDarkMode}
+          onSelect8051={() => {
+            setView('sim');
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setIsPortalOpen(false);
+            }
+          }}
+        />
+        <main className={`flex-1 min-w-0 overflow-y-auto lg:overflow-hidden p-2 lg:p-4 grid grid-cols-1 ${isTrainerFull ? '' : 'lg:grid-cols-2'} gap-4`}>
         <div className={isTrainerFull ? 'hidden' : 'flex flex-col min-h-0 lg:h-full'}>
           <CodeEditor
             key={editorSession}
@@ -622,26 +773,32 @@ export default function App() {
           )}
 
           {view === 'trainer' && (
-            <TrainerKitView
-              cpu={cpu}
-              program={program}
-              isRunning={isRunning}
-              powered={boardPowered}
-              onTogglePower={handleToggleBoardPower}
-              selectedKit={selectedKit}
-              onSelectKit={setSelectedKit}
-              expanded={trainerExpanded}
-              onToggleExpand={() => setTrainerExpanded((v) => !v)}
-              onReset={() => resetSim(false)}
-              onStep={stepSim}
-              onJumpToAddress={handleJumpToAddress}
-              onRunFromAddress={handleRunFromAddress}
-              onWriteRomByte={handleWriteRomByte}
-              onToggleSwitch={handleToggleSwitch}
-              onLoadPreset={handleLoadSnippet}
-              serialLog={serialLog}
+            <ProtectedFeature
+              feature="Trainer Kit"
               theme={theme}
-            />
+              onBack={() => setView('sim')}
+            >
+              <TrainerKitView
+                cpu={cpu}
+                program={program}
+                isRunning={isRunning}
+                powered={boardPowered}
+                onTogglePower={handleToggleBoardPower}
+                selectedKit={selectedKit}
+                onSelectKit={setSelectedKit}
+                expanded={trainerExpanded}
+                onToggleExpand={() => setTrainerExpanded((v) => !v)}
+                onReset={() => resetSim(false)}
+                onStep={stepSim}
+                onJumpToAddress={handleJumpToAddress}
+                onRunFromAddress={handleRunFromAddress}
+                onWriteRomByte={handleWriteRomByte}
+                onToggleSwitch={handleToggleSwitch}
+                onLoadPreset={handleLoadSnippet}
+                serialLog={serialLog}
+                theme={theme}
+              />
+            </ProtectedFeature>
           )}
 
           {view === 'serial' && (
@@ -775,7 +932,8 @@ export default function App() {
             <div>PC: 0x{cpu.PC.toString(16).toUpperCase().padStart(4, '0')} | CYCLES: {cpu.cycles}</div>
           </div>
         </div>
-      </main>
+        </main>
+      </div>
       <Analytics />
     </div>
   );
