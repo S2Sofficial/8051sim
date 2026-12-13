@@ -1,121 +1,123 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const NODES = [
-  { id: 'hollow-left', cx: 52, cy: 176, r: 16, fill: 'surface', dot: null, delay: 180 },
-  { id: 'blue-orange', cx: 134, cy: 82, r: 17, fill: '#3B9EE8', dot: '#FF5722', delay: 460 },
-  { id: 'purple-yellow', cx: 348, cy: 174, r: 17, fill: '#8B5CF6', dot: '#FACC15', delay: 780 },
-  { id: 'orange-blue', cx: 434, cy: 148, r: 17, fill: '#FF4D00', dot: '#3B9EE8', delay: 1020 },
-  { id: 'green-pink', cx: 778, cy: 58, r: 17, fill: '#10A352', dot: '#EC4899', delay: 1460 },
-  { id: 'yellow-purple', cx: 956, cy: 156, r: 15, fill: '#FACC15', dot: '#8B5CF6', delay: 1680 },
-  { id: 'pink-green', cx: 1058, cy: 116, r: 17, fill: '#F46EB0', dot: '#10A352', delay: 1840 },
-  { id: 'hollow-right', cx: 1054, cy: 176, r: 15, fill: 'surface', dot: null, delay: 1940 },
+const WIRES = [
+  {
+    id: 'w0',
+    delay: 80,
+    duration: 1450,
+    d: 'M 51 194 L 70 194 C 94 194, 87 148, 87 84 A 21 21 0 0 1 129 84 C 129 128, 138 148, 160 152',
+  },
+  {
+    id: 'w1',
+    delay: 380,
+    duration: 1450,
+    d: 'M 241.5 170 C 248 186, 260 186, 260 172 A 19 19 0 0 1 298 172 C 298 186, 308 186, 316 170',
+  },
+  {
+    id: 'w2',
+    delay: 680,
+    duration: 1550,
+    d: 'M 400 186 C 412 200, 426 205, 444 205 A 19 19 0 0 0 463 186 C 463 118, 466 66, 496 66',
+  },
+  {
+    id: 'w3',
+    delay: 980,
+    duration: 1550,
+    d: 'M 585 164 C 591 188, 606 195, 622 195 A 19 19 0 0 0 641 176 C 641 124, 642 66, 658 66',
+  },
+  {
+    id: 'w4',
+    delay: 1280,
+    duration: 1500,
+    d: 'M 708 144 C 726 144, 733 134, 733 114 A 19 19 0 0 1 771 114 C 771 128, 782 128.5, 796 128.5',
+  },
+  {
+    id: 'w5',
+    delay: 1580,
+    duration: 1550,
+    d: 'M 860.8 177 C 888 177, 903 140, 903 65 A 15 15 0 0 1 933 65 C 933 108, 948 118, 970 118',
+  },
+  {
+    id: 'w6',
+    delay: 1920,
+    duration: 1550,
+    d: 'M 1118 138 C 1138 138, 1149 152, 1149 175 A 19 19 0 0 0 1168 194 L 1229 194',
+  },
 ];
 
-const STROKES = [
+const GLYPH_GROUPS = [
   {
-    id: 'lead-arc',
-    delay: 0,
-    duration: 1450,
-    // Gentle entry curve from left hollow ring into digit 8
-    d: 'M 68 176 C 78 176, 86 168, 92 158',
+    id: 'glyph-8',
+    delay: 240,
+    paths: [
+      { kind: 'path', d: 'M 182.6 125.8 A 38 38 0 1 1 217.4 125.8 A 42 42 0 1 1 182.6 125.8 Z' },
+      { kind: 'circle', cx: 200, cy: 92, r: 15 },
+      { kind: 'circle', cx: 200, cy: 164, r: 18 },
+    ],
   },
   {
-    id: 'digit-8',
-    delay: 120,
-    duration: 2050,
-    // Symmetrical figure-8 enclosing Blue+Orange eyelet in top loop
-    d: 'M 134 116 C 90 116, 90 48, 134 48 C 178 48, 178 116, 134 116 C 82 116, 82 194, 134 194 C 186 194, 186 116, 134 116',
-  },
-  {
-    id: 'link-8-0',
-    delay: 320,
-    duration: 1500,
-    // Baseline wave linking 8 cleanly to 0
-    d: 'M 174 166 C 186 194, 202 194, 216 162',
-  },
-  {
-    id: 'digit-0-outer',
-    delay: 420,
-    duration: 1950,
-    // Clean vertical stadium capsule for 0
-    d: 'M 264 48 C 294 48, 314 70, 314 98 L 314 144 C 314 172, 294 194, 264 194 C 234 194, 214 172, 214 144 L 214 98 C 214 70, 234 48, 264 48 Z',
-  },
-  {
-    id: 'digit-0-inner',
+    id: 'glyph-0',
     delay: 540,
-    duration: 1750,
-    // Centered stadium cutout of 0
-    d: 'M 264 80 C 278 80, 286 90, 286 102 L 286 140 C 286 152, 278 162, 264 162 C 250 162, 242 152, 242 140 L 242 102 C 242 90, 250 80, 264 80 Z',
+    paths: [
+      { kind: 'rect', x: 316, y: 54, width: 92, height: 152, rx: 46 },
+      { kind: 'rect', x: 340, y: 78, width: 44, height: 104, rx: 22 },
+    ],
   },
   {
-    id: 'link-0-5',
-    delay: 680,
-    duration: 1700,
-    // Smooth cradle curve under Purple node rising into top-left of 5
-    d: 'M 308 172 C 322 198, 366 198, 376 164 C 382 144, 382 78, 398 52',
+    id: 'glyph-5',
+    delay: 840,
+    paths: [
+      {
+        kind: 'path',
+        d: 'M 496 66 A 12 12 0 0 1 508 54 L 570 54 A 12 12 0 0 1 570 78 L 520 78 L 520 103.92 A 52 52 0 1 1 486.87 175.98 A 12 12 0 0 1 508.62 165.83 A 28 28 0 1 0 534 126 L 508 126 A 12 12 0 0 1 496 114 Z',
+      },
+    ],
   },
   {
-    id: 'digit-5',
-    delay: 820,
-    duration: 2050,
-    // Crisp monoline 5 wrapping Orange+Blue eyelet in its bowl
-    d: 'M 478 48 L 404 48 C 392 48, 388 54, 388 66 L 388 112 C 414 94, 466 96, 482 132 C 494 160, 472 194, 434 194 C 404 194, 386 178, 384 162',
-  },
-  {
-    id: 'link-5-1',
-    delay: 1020,
-    duration: 1750,
-    // Flowing rise from 5 into the angled nose of 1
-    d: 'M 484 158 C 502 144, 520 92, 548 56',
-  },
-  {
-    id: 'digit-1',
+    id: 'glyph-1',
     delay: 1140,
-    duration: 1850,
-    // Sleek vertical capsule stem for 1 + foot link to s
-    d: 'M 548 68 C 548 54, 558 48, 570 48 C 582 48, 592 54, 592 68 L 592 174 C 592 188, 582 194, 570 194 C 558 194, 548 188, 548 174 Z',
+    paths: [
+      {
+        kind: 'path',
+        d: 'M 670 54 L 696 54 A 12 12 0 0 1 708 66 L 708 194 A 12 12 0 0 1 684 194 L 684 78 L 670 78 A 12 12 0 0 1 670 54 Z',
+      },
+    ],
   },
   {
-    id: 'link-1-s',
-    delay: 1260,
-    duration: 1550,
-    // Smooth transition curve from base of 1 to s
-    d: 'M 592 174 C 606 194, 624 194, 636 174',
+    id: 'glyph-s',
+    delay: 1440,
+    paths: [
+      {
+        kind: 'path',
+        d: 'M 857.95 114.77 A 10 10 0 0 1 839.83 123.22 A 12.5 12.5 0 1 0 828.5 141 A 32.5 32.5 0 1 1 799.05 187.23 A 10 10 0 0 1 817.17 178.78 A 12.5 12.5 0 1 0 828.5 161 A 32.5 32.5 0 1 1 857.95 114.77 Z',
+      },
+    ],
   },
   {
-    id: 'letter-s',
-    delay: 1360,
-    duration: 1950,
-    // Clean geometric lowercase s
-    d: 'M 716 110 C 708 92, 692 88, 676 88 C 652 88, 638 102, 638 118 C 638 144, 720 134, 720 166 C 720 184, 702 194, 676 194 C 656 194, 642 186, 636 174',
+    id: 'glyph-i',
+    delay: 1720,
+    paths: [{ kind: 'rect', x: 908, y: 96, width: 20, height: 110, rx: 10 }],
   },
   {
-    id: 'letter-i-stem',
-    delay: 1520,
-    duration: 1750,
-    // Clean lowercase capsule stem of i directly below Green+Pink i-dot
-    d: 'M 758 112 C 758 98, 766 92, 778 92 C 790 92, 798 98, 798 112 L 798 174 C 798 188, 790 194, 778 194 C 766 194, 758 188, 758 174 Z',
-  },
-  {
-    id: 'link-i-m',
-    delay: 1620,
-    duration: 1450,
-    d: 'M 798 174 C 810 194, 824 194, 836 174',
-  },
-  {
-    id: 'letter-m',
-    delay: 1700,
-    duration: 2150,
-    // Twin rounded arches for m framing Yellow+Purple node smoothly inside second arch
-    d: 'M 836 194 L 836 130 C 836 102, 854 88, 876 88 C 898 88, 916 102, 916 130 L 916 194 M 916 130 C 916 102, 934 88, 956 88 C 978 88, 996 102, 996 130 L 996 194',
-  },
-  {
-    id: 'tail-m',
+    id: 'glyph-m',
     delay: 1860,
-    duration: 1750,
-    // Playful ribbon finial looping cleanly outside Pink+Green node onto right hollow ring
-    d: 'M 996 146 C 1016 102, 1058 84, 1080 108 C 1094 124, 1076 148, 1054 161',
+    paths: [
+      {
+        kind: 'path',
+        d: 'M 970 196 L 970 106 A 10 10 0 0 1 989.40 102.60 A 42 42 0 0 1 1044 110.80 A 42 42 0 0 1 1118 138 L 1118 196 A 10 10 0 0 1 1098 196 L 1098 138 A 22 22 0 0 0 1054 138 L 1054 196 A 10 10 0 0 1 1034 196 L 1034 138 A 22 22 0 0 0 990 138 L 990 196 A 10 10 0 0 1 970 196 Z',
+      },
+    ],
   },
+];
+
+const PULLEYS = [
+  { id: 'p1', cx: 108, cy: 84, r: 21, fill: '#38bdf8', hub: '#f97316', hubR: 6, spokeStart: 10, spokeEnd: 15, delay: 220 },
+  { id: 'p2', cx: 279, cy: 172, r: 19, fill: '#8b5cf6', hub: '#facc15', hubR: 5.5, spokeStart: 9, spokeEnd: 14, delay: 520 },
+  { id: 'p3', cx: 444, cy: 186, r: 19, fill: '#f97316', hub: '#38bdf8', hubR: 5.5, spokeStart: 9, spokeEnd: 14, delay: 820 },
+  { id: 'p4', cx: 622, cy: 176, r: 19, fill: '#eab308', hub: '#8b5cf6', hubR: 5.5, spokeStart: 9, spokeEnd: 14, delay: 1120 },
+  { id: 'p5', cx: 752, cy: 114, r: 19, fill: '#10b981', hub: '#ec4899', hubR: 5.5, spokeStart: 9, spokeEnd: 14, delay: 1420 },
+  { id: 'p6', cx: 918, cy: 65, r: 15, fill: '#ec4899', hub: '#38bdf8', hubR: 4.5, spokeStart: 7, spokeEnd: 11, delay: 1700 },
+  { id: 'p7', cx: 1168, cy: 175, r: 19, fill: '#06b6d4', hub: '#facc15', hubR: 5.5, spokeStart: 9, spokeEnd: 14, delay: 2040 },
 ];
 
 export default function LineArt8051({ theme, isDarkMode }) {
@@ -166,83 +168,178 @@ export default function LineArt8051({ theme, isDarkMode }) {
     });
   };
 
+  const spokeStroke = isDarkMode ? 'rgba(15, 23, 42, 0.36)' : 'rgba(255, 255, 255, 0.48)';
+
+  const getStrokeAnimStyle = (delay, duration = 1800) => ({
+    strokeDasharray: 1000,
+    strokeDashoffset: isDrawn ? 0 : 1000,
+    transitionProperty: 'stroke-dashoffset, opacity',
+    transitionDuration: `${duration}ms, 450ms`,
+    transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1), ease',
+    transitionDelay: `${delay}ms`,
+    opacity: isDrawn ? 1 : 0.14,
+  });
+
   return (
     <div
       ref={containerRef}
       onClick={handleReplay}
       title="Click to replay 8051sim line animation"
-      className={`w-full select-none cursor-pointer ${theme.highlightText || theme.text}`}
+      className="w-full select-none cursor-pointer"
     >
       <svg
         key={drawCycle}
-        viewBox="0 0 1120 232"
-        className={`w-full h-auto max-h-[160px] sm:max-h-[220px] mx-auto overflow-visible ${
-          isDarkMode ? 'opacity-90' : 'opacity-90'
-        }`}
+        viewBox="0 0 1280 260"
+        className="w-full h-auto max-h-[160px] sm:max-h-[220px] mx-auto overflow-visible"
         role="img"
-        aria-label="Animated geometric monoline artwork spelling 8051sim"
+        aria-label="8051sim geometric pulley line art"
       >
+        {/* Continuous Wire Segments (theme wire color) */}
         <g
+          className={theme.textMuted}
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.4"
+          strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          {STROKES.map((s) => (
+          {WIRES.map((w) => (
             <path
-              key={s.id}
-              d={s.d}
+              key={w.id}
+              d={w.d}
               pathLength={1000}
-              style={{
-                strokeDasharray: 1000,
-                strokeDashoffset: isDrawn ? 0 : 1000,
-                transitionProperty: 'stroke-dashoffset, opacity',
-                transitionDuration: `${s.duration}ms, 450ms`,
-                transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1), ease',
-                transitionDelay: `${s.delay}ms`,
-                opacity: isDrawn ? 1 : 0.12,
-              }}
+              style={getStrokeAnimStyle(w.delay, w.duration)}
             />
           ))}
         </g>
 
-        <g>
-          {NODES.map((node) => {
-            const fillColor = node.fill === 'surface' ? 'none' : node.fill;
-            return (
-              <g
-                key={node.id}
-                style={{
-                  transformBox: 'fill-box',
-                  transformOrigin: 'center',
-                  transform: isDrawn ? 'scale(1)' : 'scale(0.15)',
-                  opacity: isDrawn ? 1 : 0,
-                  transitionProperty: 'transform, opacity',
-                  transitionDuration: '680ms, 420ms',
-                  transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1), ease',
-                  transitionDelay: `${node.delay}ms`,
-                }}
-              >
-                <circle
-                  cx={node.cx}
-                  cy={node.cy}
-                  r={node.r}
-                  fill={fillColor}
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                />
-                {node.dot && (
-                  <circle
-                    cx={node.cx}
-                    cy={node.cy}
-                    r={5}
-                    fill={node.dot}
+        {/* Horizontal Bus Terminals */}
+        <g className={theme.textMuted}>
+          <circle
+            cx={44}
+            cy={194}
+            r={7}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            pathLength={1000}
+            style={getStrokeAnimStyle(0, 900)}
+          />
+          <circle
+            cx={44}
+            cy={194}
+            r={2.2}
+            fill="currentColor"
+            style={{
+              opacity: isDrawn ? 1 : 0,
+              transition: 'opacity 350ms ease 120ms',
+            }}
+          />
+          <circle
+            cx={1236}
+            cy={194}
+            r={7}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            pathLength={1000}
+            style={getStrokeAnimStyle(2150, 900)}
+          />
+          <circle
+            cx={1236}
+            cy={194}
+            r={2.2}
+            fill="currentColor"
+            style={{
+              opacity: isDrawn ? 1 : 0,
+              transition: 'opacity 350ms ease 2250ms',
+            }}
+          />
+        </g>
+
+        {/* Unified Tubular Glyphs: 8 0 5 1 s i m */}
+        <g
+          className={theme.highlightText || theme.text}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {GLYPH_GROUPS.map((group) => (
+            <g key={group.id}>
+              {group.paths.map((shape, idx) => {
+                const animStyle = getStrokeAnimStyle(group.delay + idx * 110, 1850);
+                if (shape.kind === 'circle') {
+                  return (
+                    <circle
+                      key={idx}
+                      cx={shape.cx}
+                      cy={shape.cy}
+                      r={shape.r}
+                      pathLength={1000}
+                      style={animStyle}
+                    />
+                  );
+                }
+                if (shape.kind === 'rect') {
+                  return (
+                    <rect
+                      key={idx}
+                      x={shape.x}
+                      y={shape.y}
+                      width={shape.width}
+                      height={shape.height}
+                      rx={shape.rx}
+                      pathLength={1000}
+                      style={animStyle}
+                    />
+                  );
+                }
+                return (
+                  <path
+                    key={idx}
+                    d={shape.d}
+                    pathLength={1000}
+                    style={animStyle}
                   />
-                )}
-              </g>
-            );
-          })}
+                );
+              })}
+            </g>
+          ))}
+        </g>
+
+        {/* Mechanical Pulleys (matching SVG design, popping smoothly in sequence) */}
+        <g className={theme.highlightText || theme.text}>
+          {PULLEYS.map((p) => (
+            <g
+              key={p.id}
+              style={{
+                transformBox: 'fill-box',
+                transformOrigin: 'center',
+                transform: isDrawn ? 'scale(1)' : 'scale(0.35)',
+                opacity: isDrawn ? 1 : 0,
+                transitionProperty: 'transform, opacity',
+                transitionDuration: '520ms, 380ms',
+                transitionTimingFunction: 'cubic-bezier(0.34, 1.45, 0.64, 1), cubic-bezier(0.22, 1, 0.36, 1)',
+                transitionDelay: `${p.delay}ms`,
+              }}
+            >
+              <circle
+                cx={p.cx}
+                cy={p.cy}
+                r={p.r}
+                fill={p.fill}
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+              <line x1={p.cx} y1={p.cy - p.spokeEnd} x2={p.cx} y2={p.cy - p.spokeStart} stroke={spokeStroke} strokeWidth="1.5" strokeLinecap="round" />
+              <line x1={p.cx} y1={p.cy + p.spokeStart} x2={p.cx} y2={p.cy + p.spokeEnd} stroke={spokeStroke} strokeWidth="1.5" strokeLinecap="round" />
+              <line x1={p.cx - p.spokeEnd} y1={p.cy} x2={p.cx - p.spokeStart} y2={p.cy} stroke={spokeStroke} strokeWidth="1.5" strokeLinecap="round" />
+              <line x1={p.cx + p.spokeStart} y1={p.cy} x2={p.cx + p.spokeEnd} y2={p.cy} stroke={spokeStroke} strokeWidth="1.5" strokeLinecap="round" />
+              <circle cx={p.cx} cy={p.cy} r={p.hubR} fill={p.hub} />
+            </g>
+          ))}
         </g>
       </svg>
     </div>
