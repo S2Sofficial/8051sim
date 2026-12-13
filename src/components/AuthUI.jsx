@@ -3,36 +3,25 @@ import {
   Show,
   SignInButton,
   UserButton,
-  useUser,
 } from '@clerk/react';
 import { Loader, LogIn } from 'lucide-react';
 import './AuthUI.css';
 
 import { getClerkConfigIssue, isClerkConfigured } from '../utils/clerkConfig';
 
-const SignedInProfile = () => {
-  const { user } = useUser();
-
-  return (
-    <div className="auth-user-profile">
-      <div className="auth-profile-container">
-        {user?.imageUrl && (
-          <img
-            src={user.imageUrl}
-            alt={user.fullName || 'User avatar'}
-            className="auth-avatar"
-            referrerPolicy="no-referrer"
-          />
-        )}
-        <div className="auth-user-info">
-          <p className="auth-user-name">{user?.fullName || 'User'}</p>
-          <p className="auth-user-email">{user?.primaryEmailAddress?.emailAddress || ''}</p>
-        </div>
-        <UserButton afterSignOutUrl="/" />
-      </div>
-    </div>
-  );
-};
+const SignedInProfile = () => (
+  <div className="auth-user-profile-compact">
+    <UserButton
+      afterSignOutUrl="/"
+      appearance={{
+        elements: {
+          avatarBox: 'w-8 h-8 sm:w-9 sm:h-9',
+          userButtonTrigger: 'rounded-full focus:outline-none',
+        },
+      }}
+    />
+  </div>
+);
 
 export const AuthUI = () => {
   useEffect(() => {

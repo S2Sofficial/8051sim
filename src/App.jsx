@@ -54,6 +54,7 @@ import TrainerKitView from './components/trainer/TrainerKitView';
 import ProtectedFeature from './components/ProtectedFeature';
 import GuestUpgradePrompt from './components/GuestUpgradePrompt';
 import EmbeddedPortalSidebar from './components/EmbeddedPortalSidebar';
+import Footer from './components/Footer';
 import { useSafeClerkAuth } from './utils/clerkConfig';
 import {
   GUEST_RUN_LIMIT,
@@ -444,17 +445,17 @@ export default function App() {
   const isTrainerFull = view === 'trainer' && trainerExpanded && canAccessTrainer;
 
   return (
-    <div className={`flex flex-col min-h-screen lg:h-screen lg:overflow-hidden ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
-      <header className={`flex-none p-4 lg:px-6 border-b ${theme.border} ${theme.header} shadow-sm z-20`}>
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className={`flex flex-col min-h-screen ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
+      <header className={`flex-none p-2.5 sm:p-4 lg:px-6 border-b ${theme.border} ${theme.header} shadow-sm z-20`}>
+        <div className="flex flex-col gap-2.5 sm:gap-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <div className="w-8 h-8 bg-[#cb4b16] rounded-sm flex items-center justify-center shadow-md shrink-0"><Cpu className="text-white w-5 h-5" /></div>
-            <h1 className={`text-2xl font-bold tracking-tight ${theme.text} font-mono`}>8051<span className={theme.accent}>.sim</span></h1>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 bg-[#cb4b16] rounded-sm flex items-center justify-center shadow-md shrink-0"><Cpu className="text-white w-4 h-4 sm:w-5 sm:h-5" /></div>
+            <h1 className={`text-lg sm:text-2xl font-bold tracking-tight ${theme.text} font-mono`}>8051<span className={theme.accent}>.sim</span></h1>
             <button
               type="button"
               onClick={() => setIsPortalOpen((prev) => !prev)}
               aria-expanded={isPortalOpen}
-              className={`px-2.5 py-1.5 rounded-md border text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${theme.border} ${
+              className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${theme.border} ${
                 isPortalOpen ? theme.select : `${theme.card} ${theme.text} ${theme.button}`
               }`}
               title="Open Embedded.sim hardware board portal"
@@ -462,7 +463,7 @@ export default function App() {
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Embedded.sim</span>
             </button>
-            <div className="ml-auto flex items-center gap-2 xl:hidden">
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2 xl:hidden">
               <button
                 onClick={() => setShowErrorTerminal(true)}
                 className={`p-2 rounded-full ${theme.button} ${errorEntries.length > 0 ? 'text-red-400' : theme.textMuted} transition-colors relative`}
@@ -477,14 +478,14 @@ export default function App() {
               <AuthUI />
             </div>
           </div>
-          <div className="flex items-start gap-4 xl:items-center xl:justify-between">
-            <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4 flex-wrap">
-              <div className={`flex items-center gap-2 border-r ${theme.border} pr-3 md:pr-4`}>
-                <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><BookOpen className="w-4 h-4" /> Snippets</button>
-                <button onClick={handleDownloadAsm} className={`flex items-center gap-2 text-xs font-bold ${theme.textMuted} px-2 py-1 rounded ${theme.button}`}><Save className="w-4 h-4" /> Save</button>
+          <div className="flex items-start gap-2.5 sm:gap-4 xl:items-center xl:justify-between">
+            <div className="flex min-w-0 flex-1 items-center justify-between sm:justify-start gap-2 sm:gap-3 md:gap-4 flex-wrap">
+              <div className={`order-2 sm:order-1 flex items-center gap-0.5 sm:gap-1 ${theme.card} sm:bg-transparent p-0.5 sm:p-0 rounded-md border ${theme.border} sm:border-0 sm:border-r sm:pr-3 md:pr-4 shadow-sm sm:shadow-none`}>
+                <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`}><BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Snippets</button>
+                <button onClick={handleDownloadAsm} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`}><Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Save</button>
               </div>
-              <div className={`flex flex-wrap ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
-                <button onClick={() => setView('sim')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3"/> Simulator</button>
+              <div className={`order-1 sm:order-2 grid grid-cols-5 sm:inline-flex w-full sm:w-auto ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
+                <button onClick={() => setView('sim')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3 shrink-0"/><span className="sm:hidden">Sim</span><span className="hidden sm:inline">Simulator</span></button>
                 <button
                   onClick={() => setView('trainer')}
                   title={
@@ -494,35 +495,36 @@ export default function App() {
                         ? 'Sign in required to open Trainer Kit'
                         : 'Clerk sign-in is not configured'
                   }
-                  className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trainer' ? theme.select : theme.button}`}
+                  className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'trainer' ? theme.select : theme.button}`}
                 >
-                  <CircuitBoard className="w-3 h-3"/>
-                  Trainer Kit
-                  {!canAccessTrainer && <Lock className="w-3 h-3 opacity-75" aria-hidden="true" />}
+                  <CircuitBoard className="w-3 h-3 shrink-0"/>
+                  <span className="sm:hidden">Kit</span>
+                  <span className="hidden sm:inline">Trainer Kit</span>
+                  {!canAccessTrainer && <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 opacity-75 shrink-0" aria-hidden="true" />}
                 </button>
-                <button onClick={() => setView('serial')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'serial' ? theme.select : theme.button}`}>
-                  <Terminal className="w-3 h-3"/> Serial
+                <button onClick={() => setView('serial')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'serial' ? theme.select : theme.button}`}>
+                  <Terminal className="w-3 h-3 shrink-0"/> Serial
                   {serialLog.length > 0 && (
                     <span className={`px-1 rounded text-[9px] font-mono ${isDarkMode ? 'bg-slate-700 text-amber-300' : 'bg-stone-200 text-stone-700'}`}>
                       {serialLog.length}
                     </span>
                   )}
                 </button>
-                <button onClick={() => setView('trace')} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3"/> Trace</button>
-                <button onClick={handleOpenHexView} className={`px-3 py-2 text-xs font-bold flex items-center gap-1.5 ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3"/> Hex</button>
+                <button onClick={() => setView('trace')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3 shrink-0"/> Trace</button>
+                <button onClick={handleOpenHexView} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3 shrink-0"/> Hex</button>
               </div>
               {(view === 'sim' || (view === 'trainer' && canAccessTrainer) || view === 'serial') && (
-                <div className={`flex items-center gap-1 ${theme.card} p-1 rounded border ${theme.border}`}>
-                  <button onClick={() => resetSim(false)} className={`p-2 rounded ${isModified ? 'text-[#d33682] animate-pulse' : theme.textMuted} ${theme.button}`} title="Reset & Assemble"><RotateCcw className="w-4 h-4" /></button>
+                <div className={`order-3 ml-auto sm:ml-0 flex flex-wrap items-center gap-1 ${theme.card} p-1 rounded border ${theme.border} shadow-sm`}>
+                  <button onClick={() => resetSim(false)} className={`p-1.5 sm:p-2 rounded ${isModified ? 'text-[#d33682] animate-pulse' : theme.textMuted} ${theme.button}`} title="Reset & Assemble"><RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" /></button>
                   <button
                     onClick={() => {
                       if (view === 'trainer' && !boardPowered) return;
                       stepSim();
                     }}
-                    className={`p-2 rounded text-[#268bd2] ${theme.button} ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''}`}
+                    className={`p-1.5 sm:p-2 rounded text-[#268bd2] ${theme.button} ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''}`}
                     title="Step Forward"
                   >
-                    <StepForward className="w-4 h-4" />
+                    <StepForward className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </button>
                   <button
                     onClick={() => {
@@ -546,7 +548,7 @@ export default function App() {
                       }
                       setIsRunning(true);
                     }}
-                    className={`p-2 rounded flex items-center gap-2 font-bold text-xs px-3 shadow-sm transition-all ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''} ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
+                    className={`py-1.5 px-2.5 sm:p-2 sm:px-3 rounded flex items-center gap-1.5 font-bold text-[11px] sm:text-xs shadow-sm transition-all ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''} ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
                   >
                     {isRunning ? <><Pause className="w-3 h-3"/> PAUSE</> : <><Play className="w-3 h-3"/> RUN</>}
                   </button>
@@ -554,7 +556,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowUpgradePrompt(true)}
-                      className={`px-2 py-1 rounded text-[10px] font-mono font-bold border ${theme.border} ${
+                      className={`px-1.5 sm:px-2 py-1 rounded text-[10px] font-mono font-bold border ${theme.border} ${
                         guestRunsUsed >= GUEST_RUN_LIMIT
                           ? theme.statusWarn
                           : `${theme.header} ${theme.textMuted}`
@@ -565,13 +567,13 @@ export default function App() {
                           : `${Math.max(0, GUEST_RUN_LIMIT - guestRunsUsed)} of ${GUEST_RUN_LIMIT} free guest runs remaining on this device`
                       }
                     >
-                      {Math.min(guestRunsUsed, GUEST_RUN_LIMIT)}/{GUEST_RUN_LIMIT} runs
+                      {Math.min(guestRunsUsed, GUEST_RUN_LIMIT)}/{GUEST_RUN_LIMIT}
                     </button>
                   )}
                   <select
                     value={speedPreset}
                     onChange={(e) => setSpeedPreset(e.target.value)}
-                    className={`ml-1 rounded px-1.5 py-1 text-[10px] font-mono font-bold border ${theme.border} ${theme.header} ${theme.text} outline-none`}
+                    className={`rounded px-1.5 py-1 text-[10px] font-mono font-bold border ${theme.border} ${theme.header} ${theme.text} outline-none`}
                     title="Simulation speed"
                   >
                     {Object.entries(SPEED_PRESETS).map(([k, v]) => (
@@ -636,7 +638,7 @@ export default function App() {
         hasClerk={isClerkConfigured}
       />
 
-      <div className="flex-1 flex min-h-0 overflow-hidden relative">
+      <div className="flex min-h-0 flex-1 lg:flex-none lg:h-[calc(100dvh-8.25rem)] xl:h-[calc(100dvh-4.75rem)] lg:min-h-[540px] lg:overflow-hidden relative">
         <EmbeddedPortalSidebar
           isOpen={isPortalOpen}
           onClose={() => setIsPortalOpen(false)}
@@ -934,6 +936,7 @@ export default function App() {
         </div>
         </main>
       </div>
+      <Footer theme={theme} isDarkMode={isDarkMode} />
       <Analytics />
     </div>
   );

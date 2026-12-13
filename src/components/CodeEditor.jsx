@@ -30,7 +30,7 @@ const CodeEditor = memo(function CodeEditor({
   const contentHeight = lineCount * 24 + 32;
 
   return (
-    <div className={`flex flex-col ${theme.card} rounded-lg shadow-lg border ${theme.border} overflow-hidden relative h-[50vh] lg:h-full min-h-0`}>
+    <div className={`flex flex-col ${theme.card} rounded-lg shadow-lg border ${theme.border} overflow-hidden relative h-[44vh] min-h-[260px] lg:h-full`}>
       <div className={`absolute top-0 left-0 w-full h-8 ${theme.header} border-b ${theme.border} flex items-center gap-2 px-4 text-xs font-mono ${theme.textMuted} z-10`}>
         <span className="flex items-center shrink-0"><FileCode className="w-3 h-3 mr-2" /> EDITOR</span>
         {errorMsg && (
