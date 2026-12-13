@@ -76,15 +76,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 10px 16px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
   background:
     linear-gradient(135deg, var(--auth-primary-color), color-mix(in srgb, var(--auth-primary-color) 82%, black));
   color: var(--auth-text-color);
   border: 1px solid color-mix(in srgb, var(--auth-primary-color) 28%, transparent);
-  border-radius: var(--auth-border-radius);
-  font-size: 13px;
+  border-radius: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -148,6 +148,13 @@
 /* ============================================================================
    User Profile
    ============================================================================ */
+
+.auth-user-profile-compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 
 .auth-user-profile {
   position: relative;

@@ -128,7 +128,7 @@ All maintained docs are listed below.
 ## Roadmap
 
 - Add C language support
-- Finalise Clerk Authentication in order to save code in your profile.
+- Expand optional hardware modules behind clean client-side sign-in gates while keeping core simulation, snippets, Serial, Trace, HEX, and downloads open to guests
 - Add automated unit and UI test suites to `package.json`
 - Add interactive watchpoints and breakpoints in the editor
 - Continue timer/interrupt edge-case and peripheral expansions (I2C/SPI/LCD modules)

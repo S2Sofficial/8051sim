@@ -27,11 +27,13 @@ VITE_CLERK_PUBLISHABLE_KEY=your_publishable_key_here
 
 ## Key Files
 
-- `src/main.jsx`: app bootstrap and `ClerkProvider`
-- `src/App.jsx`: top-level layout and navbar
-- `src/components/AuthUI.jsx`: login/profile UI
+- `src/main.jsx`: app bootstrap and conditional `ClerkProvider`
+- `src/utils/clerkConfig.js`: publishable key validation & safe auth context
+- `src/components/ClerkAuthStateProvider.jsx`: Clerk `useAuth()` context bridge
+- `src/App.jsx`: top-level layout, navbar, and gated Trainer Kit view
+- `src/components/AuthUI.jsx`: login/profile UI (`Auth Off` when unconfigured)
 - `src/components/AuthUI.css`: auth styling
-- `src/components/ProtectedFeature.jsx`: auth guards
+- `src/components/ProtectedFeature.jsx`: client-side UX gate (`Trainer Kit`) & guards
 
 ## Common Checks
 

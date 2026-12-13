@@ -3,36 +3,25 @@ import {
   Show,
   SignInButton,
   UserButton,
-  useUser,
 } from '@clerk/react';
 import { Loader, LogIn } from 'lucide-react';
 import './AuthUI.css';
 
-const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+import { getClerkConfigIssue, isClerkConfigured } from '../utils/clerkConfig';
 
-const SignedInProfile = () => {
-  const { user } = useUser();
-
-  return (
-    <div className="auth-user-profile">
-      <div className="auth-profile-container">
-        {user?.imageUrl && (
-          <img
-            src={user.imageUrl}
-            alt={user.fullName || 'User avatar'}
-            className="auth-avatar"
-            referrerPolicy="no-referrer"
-          />
-        )}
-        <div className="auth-user-info">
-          <p className="auth-user-name">{user?.fullName || 'User'}</p>
-          <p className="auth-user-email">{user?.primaryEmailAddress?.emailAddress || ''}</p>
-        </div>
-        <UserButton afterSignOutUrl="/" />
-      </div>
-    </div>
-  );
-};
+const SignedInProfile = () => (
+  <div className="auth-user-profile-compact">
+    <UserButton
+      afterSignOutUrl="/"
+      appearance={{
+        elements: {
+          avatarBox: 'w-8 h-8 sm:w-9 sm:h-9',
+          userButtonTrigger: 'rounded-full focus:outline-none',
+        },
+      }}
+    />
+  </div>
+);
 
 export const AuthUI = () => {
   useEffect(() => {
@@ -56,16 +45,18 @@ export const AuthUI = () => {
     };
   }, []);
 
-  if (!clerkPublishableKey) {
+  if (!isClerkConfigured) {
+    const configIssue = getClerkConfigIssue();
     return (
-      <div className="auth-signin-container">
+      <div className="auth-signin-container" title={configIssue}>
         <button
           className="auth-sign-in-btn"
           type="button"
-          title="Add VITE_CLERK_PUBLISHABLE_KEY to .env.local to enable Clerk login"
+          disabled
+          aria-label={configIssue}
         >
           <LogIn className="auth-icon" size={16} />
-          Login
+          Auth Off
         </button>
       </div>
     );
