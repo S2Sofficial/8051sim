@@ -1,57 +1,29 @@
-# Setup Quick
+# Quick Local Setup
 
-Use this guide to run the simulator locally with Clerk authentication enabled.
+Use this guide to run the 8051 simulator locally. Everything—including the Simulator, Serial Monitor, Trace, HEX output, Trainer Kits, and local user profiles/saved codes—runs in your browser with no external auth service required.
 
 ## Prerequisites
 
-- Node.js 20+
-- npm
-- Clerk publishable key
+- Node.js 18+ and npm
 
-## Local Setup
+## Setup Steps
 
 ```bash
-git clone https://github.com/S2Sofficial/8051sim.git
-cd 8051sim
 npm install
-cp .env.example .env.local
-```
-
-Set this in `.env.local`:
-
-```bash
-VITE_CLERK_PUBLISHABLE_KEY=your_publishable_key_here
-```
-
-Run the app:
-
-```bash
 npm run dev
 ```
 
-## Build And Preview
+Open the local URL printed by Vite (typically `http://localhost:5173`).
 
-```bash
-npm run build
-npm run preview
-```
+## Available Commands
 
-## Common Issues
+- `npm run dev`: start Vite dev server
+- `npm run build`: build production bundle into `dist/`
+- `npm run preview`: preview production bundle
+- `npm run lint`: run ESLint checks
 
-1. Header shows `Auth Off` button and Trainer Kit says sign-in is not configured:
-Set a valid `VITE_CLERK_PUBLISHABLE_KEY` (`pk_test_...` or `pk_live_...`), then restart `npm run dev`.
+## Local Persistence
 
-2. Blank auth state in UI:
-Confirm `src/main.jsx` wraps the app with `ClerkProvider` and `ClerkAuthStateProvider` when `isClerkConfigured` is true.
-
-3. Env changes do not reflect:
-Stop and restart the dev server.
-
-## Related Docs
-
-- See `AUTHENTICATION.md` for auth-specific implementation details.
-- See `QUICK_REFERENCE.md` for command and file quick lookup.
-
----
-
-**Ready to start?** → Run `cp .env.example .env.local` and set your Clerk publishable key (`VITE_CLERK_PUBLISHABLE_KEY`) if you want to enable Trainer Kit sign-in (guest features work without any setup).
+- **Save button**: saves your active code snippet to browser `localStorage` under your selected local profile name.
+- **Export button**: downloads `.asm` source directly (single or multiple from your user code history).
+- **Right-corner avatar**: opens your local profile settings (custom name + PFP upload) and saved code history.
