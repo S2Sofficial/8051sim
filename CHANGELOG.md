@@ -1,6 +1,35 @@
 # Changelog
 
-All notable changes built and refined across this development session for **8051.sim** are documented below in reverse chronological order (newest first), matching verified commits in repository history (`e0384c7` through `b5f7264`).
+All notable changes built and refined across this development session for **8051.sim** are documented below in reverse chronological order (newest first), covering verified commits (`e0384c7` through `866dc8a`) and the current unreleased changes.
+
+---
+
+## Remove Auth, Open Trainer Kit & Local Personal Accounts (`2026-12-13`)
+
+### Removed
+- **Complete Clerk Authentication & Restriction Removal (`package.json`, `package-lock.json`, `src/main.jsx`, `src/App.jsx`)**
+  - Uninstalled `@clerk/react` and removed `<ClerkProvider>` / `ClerkAuthStateProvider`, auth configuration (`src/utils/clerkConfig.js`), `AuthUI.jsx` / `AuthUI.css`, `ProtectedFeature.jsx` / `ProtectedFeature.css`, `GuestUpgradePrompt.jsx`, and `AUTHENTICATION.md`.
+  - Removed the 10-run per-device execution limit and the Trainer Kit access gate so Simulator, Trainer Kits, Serial Monitor, Trace, HEX, and Snippets work without restriction.
+  - Updated [Footer.jsx](file:///X:/8051Sim_DEC26/src/components/Footer.jsx), [README.md](file:///X:/8051Sim_DEC26/README.md), [SETUP_QUICK.md](file:///X:/8051Sim_DEC26/SETUP_QUICK.md), [QUICK_REFERENCE.md](file:///X:/8051Sim_DEC26/QUICK_REFERENCE.md), and [.env.example](file:///X:/8051Sim_DEC26/.env.example) to reflect local-only storage without external authentication.
+
+### Added
+- **Creative Personas, Line-Art PFPs & Faint Per-User Background Patterns (`src/data/profileStyles.js`, `src/components/ProfileArt.jsx`)**
+  - Added 8 distinct creative hardware/CS personas (`Ada Pulse`, `Alan Trace`, `Grace Lattice`, `Nikola Orbit`, `Hedy Harmonic`, `Sophie Die`, `Claude Knot`, `Ken Quartz`) with unique SVG line-art avatar styles (`LineArtAvatar`) and faint repeating line-art background patterns (`ProfileBackgroundPattern`) behind the Account modal.
+  - Assigned each newly created profile an unused creative persona, avatar style, and sticky background pattern persisted in `localStorage`, while allowing users to switch patterns, pick any preset PFP, or upload a custom photo (`192px` canvas resize).
+- **First-Time Personal Rename Popup (`src/components/FirstTimeNameModal.jsx`)**
+  - Added a one-time workspace personalization popup (`!activeProfile.hasNamedProfile`) inviting new users to set a personal display name, shuffle personas, or pick a line-art PFP style instead of using a generic `"Developer"` name.
+- **Local Accounts & Saved Code Library (`src/components/UserProfileMenu.jsx`, `src/components/SaveCodeModal.jsx`, `src/utils/storage.js`)**
+  - Replaced the top-right auth slot in both mobile and desktop headers with a circular PFP profile button (`UserProfileMenu`) that manages local accounts, saved program history, search, reuse in editor, single/multi-select `.asm` exports, single/multi-select deletes, and full history clearing.
+  - Wired the header **`Save`** button to save/update code in browser `localStorage` under the active user profile (`SaveCodeModal`) and added a dedicated **`Export`** button to download the current code as `.asm`.
+  - Added a **Clear Local Browser Data** control with a mandatory **two-step confirmation** (`Confirm (1 of 2)` -> `Final Confirmation (2 of 2)`) before resetting saved profiles, PFPs, code history, drafts, and preferences.
+
+---
+
+## [2026-12-13] Tubular Pulley `8051sim` Footer Artwork (`866dc8a`)
+
+### Changed
+- **Mechanical Pulley & Wire Wordmark Design (`src/components/LineArt8051.jsx`)**
+  - Replaced the footer `8051sim` line-art geometry (`viewBox="0 0 1280 260"`) with continuous bus wire segments (`W0–W6`), horizontal terminal rings, unified Bauhaus tubular glyphs (`8 0 5 1 s i m`), and 7 spoked mechanical pulleys (`P1–P7`), preserving scroll-triggered `IntersectionObserver` animation and theme-matched styling across all 8 themes.
 
 ---
 

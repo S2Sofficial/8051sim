@@ -21,7 +21,6 @@ import {
   TerminalSquare,
   Trash2,
   CircuitBoard,
-  Lock,
   LayoutGrid,
 } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
@@ -46,26 +45,35 @@ import TraceView from './components/TraceView';
 import GPIOView from './components/GPIOView';
 import SerialMonitor from './components/SerialMonitor';
 import SnippetsModal from './components/SnippetModal';
-import AuthUI from './components/AuthUI';
+import UserProfileMenu from './components/UserProfileMenu';
+import SaveCodeModal from './components/SaveCodeModal';
+import FirstTimeNameModal from './components/FirstTimeNameModal';
 import ResetDialog from './components/ResetDialog';
 import ErrorTerminal from './components/ErrorTerminal';
 import ThemePicker from './components/ThemePicker';
 import TrainerKitView from './components/trainer/TrainerKitView';
-import ProtectedFeature from './components/ProtectedFeature';
-import GuestUpgradePrompt from './components/GuestUpgradePrompt';
 import EmbeddedPortalSidebar from './components/EmbeddedPortalSidebar';
 import Footer from './components/Footer';
-import { useSafeClerkAuth } from './utils/clerkConfig';
 import {
-  GUEST_RUN_LIMIT,
   loadSavedCode,
   saveEditorCode,
   loadWorkspaceOpen,
   saveWorkspaceOpen,
   loadActiveView,
   saveActiveView,
-  loadGuestRunCount,
-  saveGuestRunCount,
+  loadProfilesStore,
+  saveProfilesStore,
+  getActiveProfile,
+  addProfileToStore,
+  switchProfileInStore,
+  updateProfileInStore,
+  deleteProfileFromStore,
+  saveCodeEntryInStore,
+  deleteCodeEntriesInStore,
+  clearCodeHistoryInStore,
+  clearAllLocalBrowserData,
+  exportAsmFile,
+  exportMultipleAsmFiles,
 } from './utils/storage';
 
 const SPEED_PRESETS = {
@@ -130,12 +138,25 @@ export default function App() {
   const [boardPowered, setBoardPowered] = useState(true);
   const [trainerExpanded, setTrainerExpanded] = useState(false);
   const [isPortalOpen, setIsPortalOpen] = useState(false);
-  const [guestRunsUsed, setGuestRunsUsed] = useState(() => loadGuestRunCount());
-  const guestRunsRef = useRef(guestRunsUsed);
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
-  const { isConfigured: isClerkConfigured, isLoaded: isAuthLoaded, isSignedIn } = useSafeClerkAuth();
-  const canAccessTrainer = isClerkConfigured && isSignedIn;
-  const isGuestMode = !isClerkConfigured || !isSignedIn;
+
+  const [profilesStore, setProfilesStore] = useState(() => loadProfilesStore());
+  const activeProfile = getActiveProfile(profilesStore);
+  const [activeSavedId, setActiveSavedId] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [modalCodeSnapshot, setModalCodeSnapshot] = useState('');
+  const [saveNotice, setSaveNotice] = useState(null);
+  const saveNoticeTimerRef = useRef(null);
+
+  const openProfileModal = useCallback(() => {
+    setModalCodeSnapshot(codeRef.current);
+    setShowProfileModal(true);
+  }, []);
+
+  const openSaveModal = useCallback(() => {
+    setModalCodeSnapshot(codeRef.current);
+    setShowSaveModal(true);
+  }, []);
 
   useEffect(() => {
     saveActiveView(view);
@@ -144,24 +165,94 @@ export default function App() {
   useEffect(() => {
     const persistCurrentCode = () => saveEditorCode(codeRef.current);
     window.addEventListener('beforeunload', persistCurrentCode);
-    return () => window.removeEventListener('beforeunload', persistCurrentCode);
+    return () => {
+      window.removeEventListener('beforeunload', persistCurrentCode);
+      if (saveNoticeTimerRef.current) clearTimeout(saveNoticeTimerRef.current);
+    };
   }, []);
 
-  const commitGuestRuns = useCallback((nextCount) => {
-    const safeCount = Math.max(0, nextCount);
-    guestRunsRef.current = safeCount;
-    setGuestRunsUsed(safeCount);
-    saveGuestRunCount(safeCount);
+  const flashSaveNotice = useCallback((message) => {
+    setSaveNotice(message);
+    if (saveNoticeTimerRef.current) clearTimeout(saveNoticeTimerRef.current);
+    saveNoticeTimerRef.current = setTimeout(() => setSaveNotice(null), 2600);
   }, []);
 
-  const ensureCanRunAsGuest = useCallback(() => {
-    if (isClerkConfigured && !isAuthLoaded) return false;
-    if (isGuestMode && guestRunsRef.current >= GUEST_RUN_LIMIT) {
-      setShowUpgradePrompt(true);
-      return false;
+  const commitProfilesStore = useCallback((nextStore) => {
+    const res = saveProfilesStore(nextStore);
+    if (res.ok) {
+      setProfilesStore(nextStore);
     }
-    return true;
-  }, [isAuthLoaded, isClerkConfigured, isGuestMode]);
+    return res;
+  }, []);
+
+  const handleUpdateProfile = useCallback(
+    (profileId, patch) => commitProfilesStore(updateProfileInStore(profilesStore, profileId, patch)),
+    [commitProfilesStore, profilesStore]
+  );
+
+  const handleAddProfile = useCallback(
+    (name) => {
+      const res = commitProfilesStore(addProfileToStore(profilesStore, name));
+      if (res.ok) setActiveSavedId(null);
+      return res;
+    },
+    [commitProfilesStore, profilesStore]
+  );
+
+  const handleSwitchProfile = useCallback(
+    (profileId) => {
+      const res = commitProfilesStore(switchProfileInStore(profilesStore, profileId));
+      if (res.ok) setActiveSavedId(null);
+      return res;
+    },
+    [commitProfilesStore, profilesStore]
+  );
+
+  const handleDeleteProfile = useCallback(
+    (profileId) => {
+      const res = commitProfilesStore(deleteProfileFromStore(profilesStore, profileId));
+      if (res.ok) setActiveSavedId(null);
+      return res;
+    },
+    [commitProfilesStore, profilesStore]
+  );
+
+  const handleSaveCodeToProfile = useCallback(
+    ({ id, name, code }) => {
+      const { store: nextStore, savedEntry } = saveCodeEntryInStore(profilesStore, activeProfile.id, {
+        id,
+        name,
+        code,
+      });
+      const res = commitProfilesStore(nextStore);
+      if (res.ok && savedEntry) {
+        setActiveSavedId(savedEntry.id);
+        flashSaveNotice(`Saved "${savedEntry.name}" under ${activeProfile.name}`);
+      }
+      return res;
+    },
+    [activeProfile.id, activeProfile.name, commitProfilesStore, flashSaveNotice, profilesStore]
+  );
+
+  const handleDeleteSavedCodeEntries = useCallback(
+    (profileId, ids) => {
+      const res = commitProfilesStore(deleteCodeEntriesInStore(profilesStore, profileId, ids));
+      if (res.ok && activeSavedId && ids.includes(activeSavedId)) {
+        setActiveSavedId(null);
+      }
+      return res;
+    },
+    [activeSavedId, commitProfilesStore, profilesStore]
+  );
+
+  const handleClearSavedCodeHistory = useCallback(
+    (profileId) => {
+      const res = commitProfilesStore(clearCodeHistoryInStore(profilesStore, profileId));
+      if (res.ok) setActiveSavedId(null);
+      return res;
+    },
+    [commitProfilesStore, profilesStore]
+  );
   const [hexSubView, setHexSubView] = useState('listing');
   const [hexCopied, setHexCopied] = useState(false);
 
@@ -232,24 +323,14 @@ export default function App() {
     }
 
     setErrorMsg(null);
-    if (autoRun) {
-      if (!ensureCanRunAsGuest()) {
-        setIsRunning(false);
-        return false;
-      }
-      if (isGuestMode) {
-        commitGuestRuns(guestRunsRef.current + 1);
-      }
-      setIsRunning(true);
-    } else {
-      setIsRunning(false);
-    }
+    setIsRunning(Boolean(autoRun));
     return true;
-  }, [commitCpu, commitGuestRuns, ensureCanRunAsGuest, isGuestMode, recordError]);
+  }, [commitCpu, recordError]);
 
   const handleLoadSnippet = useCallback((snippetCode) => {
     codeRef.current = snippetCode;
     saveEditorCode(snippetCode);
+    setActiveSavedId(null);
     setEditorInitialCode(snippetCode);
     setEditorSession((s) => s + 1);
     const assembled = assemble8051(snippetCode);
@@ -266,16 +347,29 @@ export default function App() {
     setCodeDirty(false);
   }, [commitCpu]);
 
-  const handleDownloadAsm = () => {
-    const blob = new Blob([codeRef.current], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'code.asm';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handleLoadSavedEntry = useCallback(
+    (entry) => {
+      handleLoadSnippet(entry.code);
+      setActiveSavedId(entry.id);
+      flashSaveNotice(`Loaded "${entry.name}"`);
+    },
+    [flashSaveNotice, handleLoadSnippet]
+  );
+
+  const handleClearAllLocalData = useCallback(() => {
+    const freshStore = clearAllLocalBrowserData();
+    setProfilesStore(freshStore);
+    setActiveSavedId(null);
+    setThemeId('light');
+    setView('sim');
+    handleLoadSnippet(DEFAULT_CODE);
+    setShowProfileModal(false);
+    flashSaveNotice('Cleared all saved local browser data');
+  }, [flashSaveNotice, handleLoadSnippet]);
+
+  const handleExportCurrentAsm = () => {
+    const activeEntry = activeProfile.savedCodes?.find((item) => item.id === activeSavedId);
+    exportAsmFile(activeEntry?.name || 'code', codeRef.current);
   };
 
   const handleDownloadHex = () => {
@@ -345,13 +439,12 @@ export default function App() {
   }, [commitCpu, recordError, uartClockMode, xtalHz]);
 
   const stepSim = useCallback(() => {
-    if (!ensureCanRunAsGuest()) return;
     if (codeDirty) {
       setShowResetDialog(true);
       return;
     }
     runSteps(1);
-  }, [codeDirty, ensureCanRunAsGuest, runSteps]);
+  }, [codeDirty, runSteps]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -442,7 +535,8 @@ export default function App() {
 
   const activeLineIndex = program.addressToLine[cpu.PC] ?? -1;
   const ramStart = ramPage === 'lower' ? 0 : 128;
-  const isTrainerFull = view === 'trainer' && trainerExpanded && canAccessTrainer;
+  const isTrainerFull = view === 'trainer' && trainerExpanded;
+  const activeSavedEntry = activeProfile.savedCodes?.find((item) => item.id === activeSavedId) || null;
 
   return (
     <div className={`flex flex-col min-h-screen ${theme.bg} ${theme.text} font-sans selection:bg-opacity-30 selection:bg-blue-500`}>
@@ -475,32 +569,47 @@ export default function App() {
                 )}
               </button>
               <ThemePicker themeId={theme.id} onChangeTheme={setThemeId} theme={theme} />
-              <AuthUI />
+              <UserProfileMenu
+                isOpen={showProfileModal}
+                onOpen={openProfileModal}
+                onClose={() => setShowProfileModal(false)}
+                theme={theme}
+                isDarkMode={isDarkMode}
+                store={profilesStore}
+                activeProfile={activeProfile}
+                activeSavedId={activeSavedId}
+                currentCode={modalCodeSnapshot}
+                onUpdateProfile={handleUpdateProfile}
+                onAddProfile={handleAddProfile}
+                onSwitchProfile={handleSwitchProfile}
+                onDeleteProfile={handleDeleteProfile}
+                onLoadCodeEntry={handleLoadSavedEntry}
+                onDeleteCodeEntries={handleDeleteSavedCodeEntries}
+                onClearCodeHistory={handleClearSavedCodeHistory}
+                onClearAllLocalData={handleClearAllLocalData}
+                onExportCodeEntry={exportAsmFile}
+                onExportMultipleEntries={exportMultipleAsmFiles}
+                onOpenSaveModal={openSaveModal}
+              />
             </div>
           </div>
           <div className="flex items-start gap-2.5 sm:gap-4 xl:items-center xl:justify-between">
             <div className="flex min-w-0 flex-1 items-center justify-between sm:justify-start gap-2 sm:gap-3 md:gap-4 flex-wrap">
               <div className={`order-2 sm:order-1 flex items-center gap-0.5 sm:gap-1 ${theme.card} sm:bg-transparent p-0.5 sm:p-0 rounded-md border ${theme.border} sm:border-0 sm:border-r sm:pr-3 md:pr-4 shadow-sm sm:shadow-none`}>
                 <button onClick={() => setShowSnippets(true)} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`}><BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Snippets</button>
-                <button onClick={handleDownloadAsm} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`}><Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Save</button>
+                <button onClick={openSaveModal} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`} title="Save code to browser history"><Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Save</button>
+                <button onClick={handleExportCurrentAsm} className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold ${theme.textMuted} px-2 py-1.5 rounded ${theme.button} cursor-pointer`} title="Export as .asm file"><Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Export</button>
               </div>
               <div className={`order-1 sm:order-2 grid grid-cols-5 sm:inline-flex w-full sm:w-auto ${theme.card} rounded-md border ${theme.border} overflow-hidden shadow-sm`}>
                 <button onClick={() => setView('sim')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'sim' ? theme.select : theme.button}`}><Zap className="w-3 h-3 shrink-0"/><span className="sm:hidden">Sim</span><span className="hidden sm:inline">Simulator</span></button>
                 <button
                   onClick={() => setView('trainer')}
-                  title={
-                    canAccessTrainer
-                      ? 'Open interactive Trainer Kit'
-                      : isClerkConfigured
-                        ? 'Sign in required to open Trainer Kit'
-                        : 'Clerk sign-in is not configured'
-                  }
+                  title="Open interactive Trainer Kit"
                   className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'trainer' ? theme.select : theme.button}`}
                 >
                   <CircuitBoard className="w-3 h-3 shrink-0"/>
                   <span className="sm:hidden">Kit</span>
                   <span className="hidden sm:inline">Trainer Kit</span>
-                  {!canAccessTrainer && <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 opacity-75 shrink-0" aria-hidden="true" />}
                 </button>
                 <button onClick={() => setView('serial')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'serial' ? theme.select : theme.button}`}>
                   <Terminal className="w-3 h-3 shrink-0"/> Serial
@@ -513,7 +622,7 @@ export default function App() {
                 <button onClick={() => setView('trace')} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'trace' ? theme.select : theme.button}`}><History className="w-3 h-3 shrink-0"/> Trace</button>
                 <button onClick={handleOpenHexView} className={`px-1 sm:px-3 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${view === 'hex' ? theme.select : theme.button}`}><Binary className="w-3 h-3 shrink-0"/> Hex</button>
               </div>
-              {(view === 'sim' || (view === 'trainer' && canAccessTrainer) || view === 'serial') && (
+              {(view === 'sim' || view === 'trainer' || view === 'serial') && (
                 <div className={`order-3 ml-auto sm:ml-0 flex flex-wrap items-center gap-1 ${theme.card} p-1 rounded border ${theme.border} shadow-sm`}>
                   <button onClick={() => resetSim(false)} className={`p-1.5 sm:p-2 rounded ${isModified ? 'text-[#d33682] animate-pulse' : theme.textMuted} ${theme.button}`} title="Reset & Assemble"><RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" /></button>
                   <button
@@ -534,7 +643,6 @@ export default function App() {
                         return;
                       }
                       if (codeDirty) {
-                        if (!ensureCanRunAsGuest()) return;
                         setShowResetDialog(true);
                         return;
                       }
@@ -542,34 +650,12 @@ export default function App() {
                         setShowErrorTerminal(true);
                         return;
                       }
-                      if (!ensureCanRunAsGuest()) return;
-                      if (isGuestMode) {
-                        commitGuestRuns(guestRunsRef.current + 1);
-                      }
                       setIsRunning(true);
                     }}
                     className={`py-1.5 px-2.5 sm:p-2 sm:px-3 rounded flex items-center gap-1.5 font-bold text-[11px] sm:text-xs shadow-sm transition-all ${view === 'trainer' && !boardPowered ? 'opacity-40 cursor-not-allowed' : ''} ${isRunning ? 'bg-[#b58900] text-white' : `${theme.card} border ${theme.border} text-[#859900] ${theme.button}`}`}
                   >
                     {isRunning ? <><Pause className="w-3 h-3"/> PAUSE</> : <><Play className="w-3 h-3"/> RUN</>}
                   </button>
-                  {isGuestMode && (
-                    <button
-                      type="button"
-                      onClick={() => setShowUpgradePrompt(true)}
-                      className={`px-1.5 sm:px-2 py-1 rounded text-[10px] font-mono font-bold border ${theme.border} ${
-                        guestRunsUsed >= GUEST_RUN_LIMIT
-                          ? theme.statusWarn
-                          : `${theme.header} ${theme.textMuted}`
-                      } ${theme.button} cursor-pointer`}
-                      title={
-                        guestRunsUsed >= GUEST_RUN_LIMIT
-                          ? 'Free device run limit reached (10/10). Click to sign in.'
-                          : `${Math.max(0, GUEST_RUN_LIMIT - guestRunsUsed)} of ${GUEST_RUN_LIMIT} free guest runs remaining on this device`
-                      }
-                    >
-                      {Math.min(guestRunsUsed, GUEST_RUN_LIMIT)}/{GUEST_RUN_LIMIT}
-                    </button>
-                  )}
                   <select
                     value={speedPreset}
                     onChange={(e) => setSpeedPreset(e.target.value)}
@@ -595,7 +681,28 @@ export default function App() {
                 )}
               </button>
               <ThemePicker themeId={theme.id} onChangeTheme={setThemeId} theme={theme} />
-              <AuthUI />
+              <UserProfileMenu
+                isOpen={showProfileModal}
+                onOpen={openProfileModal}
+                onClose={() => setShowProfileModal(false)}
+                theme={theme}
+                isDarkMode={isDarkMode}
+                store={profilesStore}
+                activeProfile={activeProfile}
+                activeSavedId={activeSavedId}
+                currentCode={modalCodeSnapshot}
+                onUpdateProfile={handleUpdateProfile}
+                onAddProfile={handleAddProfile}
+                onSwitchProfile={handleSwitchProfile}
+                onDeleteProfile={handleDeleteProfile}
+                onLoadCodeEntry={handleLoadSavedEntry}
+                onDeleteCodeEntries={handleDeleteSavedCodeEntries}
+                onClearCodeHistory={handleClearSavedCodeHistory}
+                onClearAllLocalData={handleClearAllLocalData}
+                onExportCodeEntry={exportAsmFile}
+                onExportMultipleEntries={exportMultipleAsmFiles}
+                onOpenSaveModal={openSaveModal}
+              />
             </div>
           </div>
         </div>
@@ -628,14 +735,25 @@ export default function App() {
         theme={theme}
       />
 
-      <GuestUpgradePrompt
-        isOpen={showUpgradePrompt && isGuestMode}
-        onClose={() => setShowUpgradePrompt(false)}
+      <SaveCodeModal
+        isOpen={showSaveModal}
+        onClose={() => setShowSaveModal(false)}
         theme={theme}
         isDarkMode={isDarkMode}
-        runsUsed={guestRunsUsed}
-        maxRuns={GUEST_RUN_LIMIT}
-        hasClerk={isClerkConfigured}
+        activeProfile={activeProfile}
+        activeSavedEntry={activeSavedEntry}
+        currentCode={modalCodeSnapshot}
+        onSaveCode={handleSaveCodeToProfile}
+        onExportAsm={exportAsmFile}
+      />
+
+      <FirstTimeNameModal
+        isOpen={!activeProfile.hasNamedProfile && !showProfileModal}
+        onClose={() => handleUpdateProfile(activeProfile.id, { hasNamedProfile: true })}
+        theme={theme}
+        isDarkMode={isDarkMode}
+        activeProfile={activeProfile}
+        onSaveSetup={(patch) => handleUpdateProfile(activeProfile.id, patch)}
       />
 
       <div className="flex min-h-0 flex-1 lg:flex-none lg:h-[calc(100dvh-8.25rem)] xl:h-[calc(100dvh-4.75rem)] lg:min-h-[540px] lg:overflow-hidden relative">
@@ -670,14 +788,18 @@ export default function App() {
               <div className={`p-2 text-xs font-bold rounded flex items-center gap-2 justify-center transition-colors shrink-0 ${
                 errorMsg
                   ? 'bg-red-500/15 text-red-500 border border-red-500/30'
-                  : isModified
-                    ? theme.statusWarn
-                    : `${theme.header} ${theme.textMuted}`
+                  : saveNotice
+                    ? theme.statusSuccess
+                    : isModified
+                      ? theme.statusWarn
+                      : `${theme.header} ${theme.textMuted}`
               }`}>
                 {errorMsg ? (
                   <button type="button" onClick={() => setShowErrorTerminal(true)} className="flex items-center gap-2 hover:underline">
                     <AlertCircle className="w-4 h-4"/> {errorMsg} (Click for log)
                   </button>
+                ) : saveNotice ? (
+                  <><Check className="w-4 h-4"/> {saveNotice}</>
                 ) : isModified ? (
                   <><AlertCircle className="w-4 h-4"/> CODE CHANGED - PRESS RESET TO RELOAD</>
                 ) : (
@@ -775,32 +897,26 @@ export default function App() {
           )}
 
           {view === 'trainer' && (
-            <ProtectedFeature
-              feature="Trainer Kit"
+            <TrainerKitView
+              cpu={cpu}
+              program={program}
+              isRunning={isRunning}
+              powered={boardPowered}
+              onTogglePower={handleToggleBoardPower}
+              selectedKit={selectedKit}
+              onSelectKit={setSelectedKit}
+              expanded={trainerExpanded}
+              onToggleExpand={() => setTrainerExpanded((v) => !v)}
+              onReset={() => resetSim(false)}
+              onStep={stepSim}
+              onJumpToAddress={handleJumpToAddress}
+              onRunFromAddress={handleRunFromAddress}
+              onWriteRomByte={handleWriteRomByte}
+              onToggleSwitch={handleToggleSwitch}
+              onLoadPreset={handleLoadSnippet}
+              serialLog={serialLog}
               theme={theme}
-              onBack={() => setView('sim')}
-            >
-              <TrainerKitView
-                cpu={cpu}
-                program={program}
-                isRunning={isRunning}
-                powered={boardPowered}
-                onTogglePower={handleToggleBoardPower}
-                selectedKit={selectedKit}
-                onSelectKit={setSelectedKit}
-                expanded={trainerExpanded}
-                onToggleExpand={() => setTrainerExpanded((v) => !v)}
-                onReset={() => resetSim(false)}
-                onStep={stepSim}
-                onJumpToAddress={handleJumpToAddress}
-                onRunFromAddress={handleRunFromAddress}
-                onWriteRomByte={handleWriteRomByte}
-                onToggleSwitch={handleToggleSwitch}
-                onLoadPreset={handleLoadSnippet}
-                serialLog={serialLog}
-                theme={theme}
-              />
-            </ProtectedFeature>
+            />
           )}
 
           {view === 'serial' && (

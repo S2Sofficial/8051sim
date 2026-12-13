@@ -113,6 +113,8 @@ Available npm scripts:
 - `src/components/SerialMonitor.jsx`: UART Serial Monitor UI (Console, Packet Log, SCON/Baud inspector)
 - `src/components/trainer/`: `TrainerBoards.jsx` (SVG PCBs) and `TrainerKitView.jsx` (keypad, switches, audio buzzer, inspector)
 - `src/components/ThemePicker.jsx`: VS Code-inspired theme selector (`THEMES` in `src/data/constants.js`)
+- `src/components/UserProfileMenu.jsx` & `src/components/SaveCodeModal.jsx`: local user profiles, custom PFP upload, saved code history, reuse, delete, and `.asm` export
+- `src/utils/storage.js`: browser persistence for local profiles, saved code history, active workspace, and drafts
 - `src/data/snippets.js`: categorized 8051 assembly examples and Trainer Kit presets
 
 ## Documentation
@@ -120,7 +122,6 @@ Available npm scripts:
 All maintained docs are listed below.
 
 - [SETUP_QUICK.md](SETUP_QUICK.md): local setup and run commands
-- [AUTHENTICATION.md](AUTHENTICATION.md): Clerk auth integration and troubleshooting
 - [QUICK_REFERENCE.md](QUICK_REFERENCE.md): frequently used commands and file map
 - [TEST_PROGRAMS.md](TEST_PROGRAMS.md): assembly test programs for simulator validation
 - [CONTRIBUTING.md](CONTRIBUTING.md): contribution process and coding expectations
@@ -128,7 +129,7 @@ All maintained docs are listed below.
 ## Roadmap
 
 - Add C language support
-- Expand optional hardware modules behind clean client-side sign-in gates while keeping core simulation, snippets, Serial, Trace, HEX, and downloads open to guests
+- Expand multi-board bare-metal support inside the `Embedded.sim` portal
 - Add automated unit and UI test suites to `package.json`
 - Add interactive watchpoints and breakpoints in the editor
 - Continue timer/interrupt edge-case and peripheral expansions (I2C/SPI/LCD modules)

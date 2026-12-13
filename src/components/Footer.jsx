@@ -226,20 +226,20 @@ export default function Footer({ theme, isDarkMode }) {
                 <>
                   <p className={theme.textMuted}>Effective Date: 2026</p>
                   <p>
-                    <strong className={theme.highlightText || theme.text}>1. Local Simulation &amp; Code Drafts:</strong>{' '}
-                    All 8051 assembly parsing, CPU simulation, UART serial monitoring, execution traces, and Intel HEX generation run directly in your browser. Your editor code, active view, theme preference, and guest run count on this device are stored only in browser <code className="font-mono">localStorage</code> / <code className="font-mono">sessionStorage</code> so your work persists across reloads.
+                    <strong className={theme.highlightText || theme.text}>1. Local Simulation &amp; Browser Profiles:</strong>{' '}
+                    All 8051 assembly parsing, CPU simulation, UART serial monitoring, execution traces, and Intel HEX generation run directly in your browser. Your local account name, optional profile picture, saved assembly programs, editor drafts, active view, and theme preference stay strictly inside your browser&apos;s <code className="font-mono">localStorage</code> / <code className="font-mono">sessionStorage</code>.
                   </p>
                   <p>
-                    <strong className={theme.highlightText || theme.text}>2. Authentication (Sign-Up &amp; Sign-In):</strong>{' '}
-                    Authentication for unlimited runs and the Trainer Kit is handled securely by Clerk. When you create an account or sign in, Clerk processes your authentication credentials, session cookies, and profile avatar according to Clerk&apos;s Privacy Policy. 8051.sim does not store your password or copy your source code to external user databases.
+                    <strong className={theme.highlightText || theme.text}>2. No External Login or Cloud Code Storage:</strong>{' '}
+                    8051.sim does not require account registration or transmit your assembly source code, profile photo, or saved history to any external database.
                   </p>
                   <p>
                     <strong className={theme.highlightText || theme.text}>3. Aggregate Analytics &amp; Visitor Counter:</strong>{' '}
-                    Clerk uses essential session tokens to preserve sign-in state. An aggregate page visit counter and optional anonymous telemetry may record view counts without inspecting your assembly source code.
+                    An aggregate page visit counter and optional anonymous telemetry may record view counts without inspecting your assembly code or saved files.
                   </p>
                   <p>
                     <strong className={theme.highlightText || theme.text}>4. External Links &amp; Control:</strong>{' '}
-                    Links to GitHub and X navigate to third-party services governed by their respective privacy policies. You may clear browser storage or sign out at any time from your profile menu.
+                    Links to GitHub and X navigate to third-party services governed by their respective privacy policies. You can rename, export, or delete any saved profile and code history directly from your profile modal at any time.
                   </p>
                 </>
               ) : (
